@@ -12,3 +12,13 @@ output "cluster_role_arn" {
   description = "ARN of the EKS control plane role"
   value       = aws_iam_role.cluster.arn
 }
+
+output "ecr_repository_url" {
+  description = "Registry URL that CI pushes images to and workloads pull from"
+  value       = aws_ecr_repository.platform.repository_url
+}
+
+output "ecr_repository_arn" {
+  description = "ARN of the platform ECR repository"
+  value       = aws_ecr_repository.platform.arn
+}
