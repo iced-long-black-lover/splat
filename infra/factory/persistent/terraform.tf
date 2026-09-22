@@ -6,6 +6,13 @@ terraform {
     }
   }
   required_version = "~> 1.15"
+
+  backend "s3" {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "factory/persistent/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
 }
 
 provider "aws" {

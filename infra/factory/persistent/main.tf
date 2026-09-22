@@ -1,7 +1,22 @@
 locals {
+  workload_account_ids = {
+    dev = "374222725145"
+    prd = "501430758217"
+  }
+
   platform_subnets = {
     "ap-southeast-2a" = "10.0.0.0/24"
     "ap-southeast-2b" = "10.0.1.0/24"
+  }
+
+  project = {
+    id = "self-service-developer-platform"
+  }
+
+  tags = {
+    "ManagedBy" = "Terraform",
+    "Stack"     = "factory/persistent",
+    "Repo"      = "."
   }
 }
 
@@ -12,9 +27,7 @@ resource "aws_vpc" "platform" {
   enable_dns_support   = true
   enable_dns_hostnames = true
 
-  tags = {
-    Name = "platform"
-  }
+  tags = local.tags
 }
 
 # One subnet per AZ - EKS requires at least 2 AZs for HA
@@ -25,9 +38,9 @@ resource "aws_subnet" "platform" {
   availability_zone = each.key
   cidr_block        = each.value
 
-  tags = {
-    Name = "platform-${each.key}"
-  }
+  tags = merge(local.tags, {
+    Name = "${local.project.id}-subnet-${each.key}"
+  })
 }
 
 resource "aws_iam_role_policy_attachment" "cluster-policy" {
@@ -36,7 +49,7 @@ resource "aws_iam_role_policy_attachment" "cluster-policy" {
 }
 
 resource "aws_iam_role" "cluster" {
-  name = "factory-cluster-role"
+  name = "${local.project.id}-cluster-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -55,14 +68,34 @@ resource "aws_iam_role" "cluster" {
 }
 
 resource "aws_ecr_repository" "platform" {
-  name                 = "platform"
+  name                 = "${local.project.id}-artifacts-registry"
   image_tag_mutability = "MUTABLE"
 
   image_scanning_configuration {
     scan_on_push = true
   }
 
-  tags = {
-    Name = "platform"
-  }
+  tags = merge(local.tags)
+}
+
+resource "aws_ecr_repository_policy" "platform" {
+  repository = aws_ecr_repository.platform.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowWorkloadAccountsPull"
+        Effect = "Allow"
+        Principal = {
+          AWS = [for id in values(local.workload_account_ids) : "arn:aws:iam::${id}:root"]
+        }
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer",
+        ]
+      }
+    ]
+  })
 }
