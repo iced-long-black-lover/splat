@@ -8,6 +8,10 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 3.3.0"
     }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 3.2.1"
+    }
   }
   required_version = "~> 1.15"
 
@@ -20,6 +24,37 @@ terraform {
 }
 
 provider "aws" {
-  region = "ap-southeast-2"
+  region  = "ap-southeast-2"
+  profile = "personal-management"
 }
+
+provider "kubernetes" {
+  host = aws_eks_cluster.factory.endpoint
+
+  cluster_ca_certificate = base64decode(aws_eks_cluster.factory.certificate_authority[0].data)
+
+  exec {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "aws"
+    args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name]
+  }
+}
+
+provider "helm" {
+  kubernetes = {
+    host = aws_eks_cluster.factory.endpoint
+
+    # To trust kubernetes cluster to enforce TLS
+    cluster_ca_certificate = base64decode(aws_eks_cluster.factory.certificate_authority[0].data) # Cluster has private CA generated at creation time
+
+    # For helm to mint token to access kubernetes 
+    exec = {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name]
+    }
+
+  }
+}
+
 

@@ -37,12 +37,14 @@ resource "aws_vpc" "platform" {
 resource "aws_subnet" "platform" {
   for_each = local.platform_subnets
 
-  vpc_id            = aws_vpc.platform.id
-  availability_zone = each.key
-  cidr_block        = each.value
+  vpc_id                  = aws_vpc.platform.id
+  availability_zone       = each.key
+  cidr_block              = each.value
+  map_public_ip_on_launch = true # For nodes to talk to the Internet
 
   tags = merge(local.tags, {
-    Name = "${local.project.id}-subnet-${each.key}"
+    Name                     = "${local.project.id}-subnet-${each.key}"
+    "kubernetes.io/role/elb" = 1 # AWS controller finds this to provision public load balancers, need this to expose ArgoCD publicly 
   })
 }
 
