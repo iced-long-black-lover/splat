@@ -26,6 +26,11 @@ locals {
   vpc_id           = data.terraform_remote_state.persistent.outputs.vpc_id
   subnet_ids       = data.terraform_remote_state.persistent.outputs.subnet_ids
   cluster_role_arn = data.terraform_remote_state.persistent.outputs.cluster_role_arn
+
+  cluster_node_role_arn = data.terraform_remote_state.persistent.outputs.cluster_node_role_arn
+
+  argocd_cross_account_deploy_role_arn = data.terraform_remote_state.persistent.outputs.argocd_cross_account_deploy_role_arn
+
   project = {
     id = "self-service-developer-platform"
   }
