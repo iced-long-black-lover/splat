@@ -53,11 +53,6 @@ resource "aws_iam_role_policy_attachment" "eks_cluster" {
   role       = aws_iam_role.eks_cluster.name
 }
 
-resource "aws_iam_role_policy_attachment" "eks_cluster_ecr" {
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-  role       = aws_iam_role.eks_cluster.name
-}
-
 resource "aws_iam_role" "eks_cluster" {
   name = "${local.project.id}-cluster-role"
   assume_role_policy = jsonencode({
@@ -77,9 +72,13 @@ resource "aws_iam_role" "eks_cluster" {
   })
 }
 
-# Role to be used by ArgoCD in management account to perform cross-account deployment 
-resource "aws_iam_role" "cross_account_deploy" {
-  name = "${local.project.id}-cross-account-deploy-role"
+resource "aws_iam_role_policy_attachment" "eks_cluster_node_ecr" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  role       = aws_iam_role.eks_cluster_node.name
+}
+
+resource "aws_iam_role" "eks_cluster_node" {
+  name = "${local.project.id}-cluster-node-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -90,6 +89,27 @@ resource "aws_iam_role" "cross_account_deploy" {
         Effect = "Allow"
         Principal = {
           Service = "ec2.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+
+# Role to be used by ArgoCD in management account to perform cross-account deployment 
+resource "aws_iam_role" "argocd_cross_account_deploy" {
+  name = "${local.project.id}-argocd-cross-account-deploy-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "sts:AssumeRole",
+        ]
+        Effect = "Allow"
+        Principal = {
+          Service = "ec2.amazonaws.com"
+          AWS     = "arn:aws:iam::${local.management_account_id}:root"
         }
       }
     ]

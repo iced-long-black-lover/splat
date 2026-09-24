@@ -9,6 +9,8 @@ variable "aws_profile_name" {
 }
 
 locals {
+  management_account_id = "418272797740"
+
   platform_subnets = {
     "ap-southeast-2a" = "10.0.0.0/24"
     "ap-southeast-2b" = "10.0.1.0/24"

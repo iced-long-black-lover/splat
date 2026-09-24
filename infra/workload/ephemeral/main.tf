@@ -36,23 +36,23 @@ resource "aws_eks_node_group" "workload" {
 }
 
 # Need to additionally allow personal-management to interact with the cluster to do terraform apply 
-# resource "aws_eks_access_entry" "admin" {
-#   cluster_name  = aws_eks_cluster.factory.name
-#   principal_arn = data.aws_caller_identity.current.arn
-#   type          = "STANDARD"
-# }
-# 
-# resource "aws_eks_access_policy_association" "admin" {
-#   cluster_name  = aws_eks_cluster.factory.name
-#   principal_arn = data.aws_caller_identity.current
-#   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-# 
-#   access_scope {
-#     type = "cluster"
-#   }
-# 
-#   depends_on = [aws_eks_access_entry.admin]
-# }
+resource "aws_eks_access_entry" "argocd_cross_account_deploy" {
+  cluster_name  = aws_eks_cluster.workload.name
+  principal_arn = local.argocd_cross_account_deploy_role_arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "argocd_cross_account_deploy" {
+  cluster_name  = aws_eks_cluster.workload.name
+  principal_arn = data.aws_caller_identity.current.arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.argocd_cross_account_deploy]
+}
 
 
 
