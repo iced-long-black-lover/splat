@@ -5,12 +5,12 @@ output "vpc_id" {
 
 output "subnet_ids" {
   description = "Platform subnet IDs, one per AZ"
-  value       = values(aws_subnet.platform)[*].id
+  value       = values(aws_subnet.public)[*].id
 }
 
 output "cluster_role_arn" {
   description = "ARN of the EKS control plane role"
-  value       = aws_iam_role.cluster.arn
+  value       = aws_iam_role.eks_cluster.arn
 }
 
 output "cross_account_argocd_deploy_role_arn" {
