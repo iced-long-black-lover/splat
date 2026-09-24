@@ -39,7 +39,7 @@ resource "aws_eks_node_group" "factory" {
   cluster_name    = aws_eks_cluster.factory.name
   node_group_name = "${local.project.id}-factory-default-node-group"
   node_role_arn   = aws_iam_role.eks_node.arn
-  depends_on      = [aws_iam_role_policy_attachment.eks_node_policy] # Avoid race condition with role policy 
+  depends_on      = [aws_iam_role_policy_attachment.eks_node] # Avoid race condition with role policy 
   subnet_ids      = local.subnet_ids
 
   instance_types = ["t3.medium"]
@@ -115,7 +115,7 @@ resource "aws_iam_role" "eks_node" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "eks_node_policy" {
+resource "aws_iam_role_policy_attachment" "eks_node" {
   for_each = toset([
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
     "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",

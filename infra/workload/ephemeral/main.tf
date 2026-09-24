@@ -15,11 +15,11 @@ resource "aws_eks_cluster" "workload" {
   }
 }
 
-resource "aws_eks_node_group" "factory" {
-  cluster_name    = aws_eks_cluster.factory.name
-  node_group_name = "${local.project.id}-factory-default-node-group"
+resource "aws_eks_node_group" "workload" {
+  cluster_name    = aws_eks_cluster.workload.name
+  node_group_name = "${local.project.id}-workload-default-node-group"
   node_role_arn   = aws_iam_role.eks_node.arn
-  depends_on      = [aws_iam_role_policy_attachment.eks_node_policy] # Avoid race condition with role policy 
+  depends_on      = [aws_iam_role_policy_attachment.eks_node] # Avoid race condition with role policy 
   subnet_ids      = local.subnet_ids
 
   instance_types = ["t3.medium"]
@@ -34,6 +34,27 @@ resource "aws_eks_node_group" "factory" {
     desired_size = 1
   }
 }
+
+# Need to additionally allow personal-management to interact with the cluster to do terraform apply 
+# resource "aws_eks_access_entry" "admin" {
+#   cluster_name  = aws_eks_cluster.factory.name
+#   principal_arn = data.aws_caller_identity.current.arn
+#   type          = "STANDARD"
+# }
+# 
+# resource "aws_eks_access_policy_association" "admin" {
+#   cluster_name  = aws_eks_cluster.factory.name
+#   principal_arn = data.aws_caller_identity.current
+#   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+# 
+#   access_scope {
+#     type = "cluster"
+#   }
+# 
+#   depends_on = [aws_eks_access_entry.admin]
+# }
+
+
 
 # ------------------------------------ IAM Resources ------------------------------------ 
 
@@ -53,7 +74,7 @@ resource "aws_iam_role" "eks_node" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "eks_node_policy" {
+resource "aws_iam_role_policy_attachment" "eks_node" {
   for_each = toset([
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
     "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",

@@ -5,20 +5,20 @@ output "vpc_id" {
 
 output "subnet_ids" {
   description = "Platform subnet IDs, one per AZ"
-  value       = values(aws_subnet.platform)[*].id
+  value       = values(aws_subnet.public)[*].id
 }
 
 output "cluster_role_arn" {
   description = "ARN of the EKS control plane role"
-  value       = aws_iam_role.cluster.arn
+  value       = aws_iam_role.eks_cluster.arn
 }
 
 output "ecr_repository_url" {
   description = "Registry URL that CI pushes images to and workloads pull from"
-  value       = aws_ecr_repository.platform.repository_url
+  value       = aws_ecr_repository.artifacts.repository_url
 }
 
 output "ecr_repository_arn" {
   description = "ARN of the platform ECR repository"
-  value       = aws_ecr_repository.platform.arn
+  value       = aws_ecr_repository.artifacts.arn
 }

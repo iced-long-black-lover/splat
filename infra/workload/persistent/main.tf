@@ -11,7 +11,7 @@ resource "aws_vpc" "platform" {
 }
 
 # One subnet per AZ - EKS requires at least 2 AZs for HA
-resource "aws_subnet" "platform" {
+resource "aws_subnet" "public" {
   for_each = local.platform_subnets
 
   vpc_id                  = aws_vpc.platform.id
@@ -26,7 +26,7 @@ resource "aws_subnet" "platform" {
 }
 
 # Internet Gateway is needed for worker nodes to talk to control plane (K8S Cluster API managed by AWS)
-resource "aws_internet_gateway" "igw" {
+resource "aws_internet_gateway" "platform" {
   vpc_id = aws_vpc.platform.id
 }
 
@@ -35,12 +35,12 @@ resource "aws_route_table" "public" {
 
   route {
     cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.igw.id
+    gateway_id = aws_internet_gateway.platform.id
   }
 }
 
 resource "aws_route_table_association" "public" {
-  for_each = aws_subnet.platform
+  for_each = aws_subnet.public
 
   subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
@@ -48,17 +48,17 @@ resource "aws_route_table_association" "public" {
 
 # ------------------------------------ IAM Resources ------------------------------------ 
 
-resource "aws_iam_role_policy_attachment" "cluster-policy" {
+resource "aws_iam_role_policy_attachment" "eks_cluster" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
-  role       = aws_iam_role.cluster.name
+  role       = aws_iam_role.eks_cluster.name
 }
 
-resource "aws_iam_role_policy_attachment" "node-ecr-pull" {
+resource "aws_iam_role_policy_attachment" "eks_cluster_ecr" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-  role       = aws_iam_role.cluster.name
+  role       = aws_iam_role.eks_cluster.name
 }
 
-resource "aws_iam_role" "cluster" {
+resource "aws_iam_role" "eks_cluster" {
   name = "${local.project.id}-cluster-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
