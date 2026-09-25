@@ -16,6 +16,7 @@ spec:
           # For ArgoCD to fetch Github
           tokenRef:
             secretName: github-pat
+            key: token
 
           # Only watches PRs with these labels
           labels:
