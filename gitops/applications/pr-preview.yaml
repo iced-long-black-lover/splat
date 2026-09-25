@@ -1,34 +1,55 @@
+# Watch for all repos under the same organization or user, then deploy a preview for any PRs with "preview" label
+
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
-  name: myapps
+  name: pr-preview
   namespace: argocd # ArgoCD only watches for application sets in the same namespace by default
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"] # Fail loudly if the template references an undefined key
 
   generators:
-    - pullRequest:
-        github:
-          owner: kaydenpham27
-          repo: Self-Service-AWS-Developer-Platform
+    - matrix:
+        generators:
+          # Generator 1 scans for all repos
+          - scmProvider:
+              # Explicitly use HTTPs, default is SSH
+              cloneProtocol: https
 
-          # For ArgoCD to fetch Github
-          tokenRef:
-            secretName: github-pat
-            key: token
+              github:
+                organization: iced-long-black-lover
+                allBranches: false # one entry per repo
 
-          # Only watches PRs with these labels
-          labels:
-            - preview
+                tokenRef:
+                  secretName: github-pat
+                  key: token
 
-        # Polling frequency
-        requeueAfterSeconds: 60
+                # Optionally add filters here
+                # filters:
+
+          # Generator 2 creates preview for each matching repo
+          - pullRequest:
+              github:
+                owner: iced-long-black-lover
+                repo: "{{.repository}}" # templated from generator 1
+
+                # For ArgoCD to fetch Github
+                tokenRef:
+                  secretName: github-pat
+                  key: token
+
+                # Only watches PRs with these labels
+                labels:
+                  - preview
+
+              # Polling frequency
+              requeueAfterSeconds: 60
 
   template:
     metadata:
       # Namespace name to be created, .number is the PR number
-      name: "preview-{{.number}}"
+      name: "{{.repository}}-preview-{{.number}}"
       # Add finalizers to also delete deployments, services and ELBs
       finalizers:
         - resources-finalizer.argocd.argoproj.io
@@ -40,13 +61,13 @@ spec:
       project: default
 
       source:
-        repoURL: https://github.com/kaydenpham27/Self-Service-AWS-Developer-Platform
+        repoURL: "{{.url}}"
 
         # Always deploy the latest commit of the source branch
         targetRevision: "{{.head_sha}}"
 
-        # Directory in the repo to render
-        path: app
+        # Directory in the repo to render (set the convention to use deploy/
+        path: deploy
 
       destination:
         # Change this to k8s cluster endpoint if deploy to another cluster
@@ -54,7 +75,7 @@ spec:
         server: https://kubernetes.default.svc
 
         # One namespace per PR keeps previews isolated and makes cleanup atomic.
-        namespace: "preview-{{.number}}"
+        namespace: "preview-{{.repository}}-{{.number}}"
 
       syncPolicy:
         automated:
