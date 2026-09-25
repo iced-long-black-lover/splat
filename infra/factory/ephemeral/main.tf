@@ -77,25 +77,119 @@ variable "git_pat" {
   sensitive   = true
 }
 
-# Stores repo secrets in K8s and label it correctly so ArgoCD can scan  
-resource "kubernetes_secret_v1" "default_repo" {
+# Store GitHub creds for ArgoCD to watch PRs 
+resource "kubernetes_secret_v1" "org_repo_creds" {
   metadata {
-    name      = "default-repo"
+    name      = "org-repo-creds"
     namespace = "argocd"
     labels = {
-      "argocd.argoproj.io/secret-type" = "repository"
+      "argocd.argoproj.io/secret-type" = "repo-creds"
     }
   }
 
   data = {
-    type     = "git"
-    url      = "https://github.com/kaydenpham27/self-service-aws-developer-platform-test-app.git"
-    username = "kaydenpham27"
+    type = "git"
+    url  = "https://github.com/iced-long-black-lover"
+
+    # GitHub authenticates on the token alone - any non-empty username works.
+    username = "iced-long-black-lover"
     password = var.git_pat
   }
 
-  depends_on = [helm_release.argocd] # Use argocd namespace created by helm release
+  depends_on = [helm_release.argocd]
 }
+
+# This resource use K8s API to interact with the cluster at plan time, so create the cluster first 
+# App of apps pattern
+# resource "kubernetes_manifest" "argocd_root_app" {
+#   manifest = {
+#     apiVersion = "argoproj.io/v1alpha1"
+#     kind       = "ApplicationSet"
+# 
+#     metadata = {
+#       name      = "myapps"
+#       namespace = "argocd" # ArgoCD only watches for application sets in the same namespace by default
+#     }
+# 
+#     spec = {
+#       goTemplate        = true
+#       goTemplateOptions = ["missingkey=error"] # Fail loudly if the template references an undefined key
+# 
+#       generators = [
+#         {
+#           pullRequest = {
+#             github = {
+#               owner = "kaydenpham27"
+#               repo  = "Self-Service-AWS-Developer-Platform"
+# 
+#               # For ArgoCD to fetch Github
+#               tokenRef = {
+#                 secretName = "github-pat"
+#                 key        = "token"
+#               }
+# 
+#               # Only watches PRs with these labels
+#               labels = ["preview"]
+#             }
+# 
+#             # Polling frequency
+#             requeueAfterSeconds = 60
+#           }
+#         }
+#       ]
+# 
+#       template = {
+#         metadata = {
+#           # Namespace name to be created, .number is the PR number
+#           name = "preview-{{.number}}"
+#           # Add finalizers to also delete deployments, services and ELBs
+#           finalizers = ["resources-finalizer.argocd.argoproj.io"]
+#           labels = {
+#             preview-for-pr = "{{.number}}"
+#           }
+#         }
+# 
+#         spec = {
+#           # Restrict to logical grouped project if needed
+#           project = "default"
+# 
+#           source = {
+#             repoURL = "https://github.com/kaydenpham27/Self-Service-AWS-Developer-Platform"
+# 
+#             # Always deploy the latest commit of the source branch
+#             targetRevision = "{{.head_sha}}"
+# 
+#             # Directory in the repo to render
+#             path = "app"
+#           }
+# 
+#           destination = {
+#             # Change this to k8s cluster endpoint if deploy to another cluster
+#             # Current setting tells argocd to deploy to the same cluster where it resides
+#             server = "https://kubernetes.default.svc"
+# 
+#             # One namespace per PR keeps previews isolated and makes cleanup atomic
+#             namespace = "preview-{{.number}}"
+#           }
+# 
+#           syncPolicy = {
+#             automated = {
+#               # Delete objects that disappear from the manifests
+#               prune = true
+# 
+#               # Revert manual edits made directly in the cluster
+#               selfHeal = true
+#             }
+#             syncOptions = [
+#               # The namespace above does not exist yet - ArgoCD must create it
+#               "CreateNamespace=true"
+#             ]
+#           }
+#         }
+#       }
+#     }
+#   }
+# }
 
 # ------------------------------------ IAM Resources ------------------------------------ 
 
