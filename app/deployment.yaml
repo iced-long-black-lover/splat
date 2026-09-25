@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: preview-app
+  labels:
+    app.kubernetes.io/name: preview-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: preview-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: preview-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 80
+          volumeMounts:
+            # Kustomize rewrites this to the hashed ConfigMap name, so editing
+            # index.html changes the name and triggers a rollout.
+            - name: site
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+          # Deliberately small - the factory cluster runs a single t3.medium.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+      volumes:
+        - name: site
+          configMap:
+            name: preview-app-site

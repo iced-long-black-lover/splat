@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview App</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #e2e5ea;
+    --text: #1a1d21;
+    --muted: #666d78;
+    --accent: #2f6df6;
+    --accent-soft: #e8efff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14171c;
+      --panel: #1b1f26;
+      --border: #2b313a;
+      --text: #e8eaed;
+      --muted: #9aa2ad;
+      --accent: #6c9bff;
+      --accent-soft: #1e2942;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14171c;
+    --panel: #1b1f26;
+    --border: #2b313a;
+    --text: #e8eaed;
+    --muted: #9aa2ad;
+    --accent: #6c9bff;
+    --accent-soft: #1e2942;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 48px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  .badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+  h1 { margin: 16px 0 8px; font-size: 32px; line-height: 1.2; letter-spacing: -.02em; }
+  .lede { margin: 0 0 32px; color: var(--muted); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .marker {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    margin: 0;
+  }
+  .marker-label {
+    margin: 0 0 4px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+  }
+  dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: 12px 20px; margin: 0; }
+  dt { color: var(--muted); font-size: 14px; }
+  dd { margin: 0; font-size: 14px; word-break: break-word; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 6px;
+  }
+  footer { color: var(--muted); font-size: 13px; text-align: center; }
+  @media (max-width: 520px) {
+    dl { grid-template-columns: 1fr; gap: 4px; }
+    dt { margin-top: 10px; }
+    h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">PR preview</span>
+  <h1>Preview App</h1>
+  <p class="lede">Served from the <code>app/</code> directory of this repo by ArgoCD.</p>
+
+  <div class="panel">
+    <p class="marker-label">Build marker</p>
+    <p class="marker" id="marker">v2</p>
+  </div>
+
+  <div class="panel">
+    <dl>
+      <dt>Source</dt>
+      <dd><code>app/index.html</code></dd>
+      <dt>Packaged by</dt>
+      <dd>Kustomize <code>configMapGenerator</code></dd>
+      <dt>Served by</dt>
+      <dd><code>nginx:1.27-alpine</code></dd>
+      <dt>Exposed via</dt>
+      <dd>Service type <code>LoadBalancer</code></dd>
+      <dt>Page loaded</dt>
+      <dd id="loaded">—</dd>
+    </dl>
+  </div>
+
+  <footer>
+    Change the build marker above, push, and watch ArgoCD roll the new ConfigMap out.
+  </footer>
+</main>
+<script>
+  document.getElementById('loaded').textContent = new Date().toLocaleString();
+</script>
+</body>
+</html>
