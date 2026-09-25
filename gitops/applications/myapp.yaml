@@ -2,78 +2,56 @@ apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: myapps
-  # Must live in the namespace ArgoCD runs in - the applicationset-controller
-  # only watches its own namespace by default.
-  namespace: argocd
+  namespace: argocd # ArgoCD only watches for application sets in the same namespace by default
 spec:
-  # Use Go templating ({{.number}}) rather than the legacy fasttemplate
-  # ({{number}}). Required for any of the conditional/sprig helpers.
   goTemplate: true
-  # Fail loudly if a template references a variable the generator didn't
-  # produce, instead of silently rendering "<no value>".
-  goTemplateOptions: ["missingkey=error"]
+  goTemplateOptions: ["missingkey=error"] # Fail loudly if the template references an undefined key
 
   generators:
-    # Produces one set of parameters per OPEN pull request. When a PR is closed
-    # or merged it drops out of the results and its Application is deleted.
     - pullRequest:
         github:
           owner: kaydenpham27
-          # Repository NAME only - not a URL. "owner" already supplies the rest.
           repo: Self-Service-AWS-Developer-Platform
 
-          # Optional for a public repo, but without it GitHub rate-limits the
-          # controller to 60 requests/hour unauthenticated, which it will hit.
-          # Create with:
-          #   kubectl -n argocd create secret generic github-pat \
-          #     --from-literal=token=ghp_xxx
+          # For ArgoCD to fetch Github
           tokenRef:
             secretName: github-pat
-            key: token
 
-          # Only PRs carrying this label get a preview. Remove the block to
-          # preview every open PR.
+          # Only watches PRs with these labels
           labels:
             - preview
 
-        # How often to re-poll the GitHub API for the current list of PRs.
-        # 1800s = 30 min. A GitHub webhook to /api/webhook makes this a fallback
-        # rather than the main trigger.
+        # Polling frequency
         requeueAfterSeconds: 60
 
-  # Rendered once per PR the generator returned.
   template:
     metadata:
-      # Must be unique per PR and DNS-safe. .number is the PR number.
+      # Namespace name to be created, .number is the PR number
       name: "preview-{{.number}}"
-      # Without this finalizer, closing the PR deletes the Application object
-      # but LEAVES the Deployment, Service and its ELB running in the cluster.
+      # Add finalizers to also delete deployments, services and ELBs
       finalizers:
         - resources-finalizer.argocd.argoproj.io
       labels:
         preview-for-pr: "{{.number}}"
 
     spec:
-      # The AppProject to place these under. "default" allows any repo and any
-      # destination; swap in a restricted project once you have one.
+      # Restrict to logical grouped project if needed
       project: default
 
       source:
         repoURL: https://github.com/kaydenpham27/Self-Service-AWS-Developer-Platform
-        # THE important line. HEAD would deploy main and defeat the point -
-        # .head_sha pins each preview to that PR's own commit, so a new push to
-        # the PR changes the value and ArgoCD re-syncs.
-        # Use "{{.branch}}" instead if you want the branch tip to float.
+
+        # Always deploy the latest commit of the source branch
         targetRevision: "{{.head_sha}}"
-        # Directory in the repo to render. ArgoCD sees kustomization.yaml there
-        # and runs kustomize build itself - no extra config needed.
+
+        # Directory in the repo to render
         path: app
 
       destination:
-        # In-cluster: deploy into the same cluster ArgoCD runs in (the factory
-        # cluster). To target the workload dev cluster instead, register it with
-        # ArgoCD and put its API endpoint here.
+        # Change this to k8s cluster endpoint if deploy to another cluster
+        # Current setting tells argocd to deploy to the same cluster where it resides
         server: https://kubernetes.default.svc
+
         # One namespace per PR keeps previews isolated and makes cleanup atomic.
         namespace: "preview-{{.number}}"
 
@@ -81,6 +59,7 @@ spec:
         automated:
           # Delete objects that disappear from the manifests.
           prune: true
+
           # Revert manual edits made directly in the cluster.
           selfHeal: true
         syncOptions:
