@@ -12,6 +12,10 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 3.2.1"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.4.1"
+    }
   }
   required_version = "~> 1.15"
 
@@ -36,7 +40,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name]
+    args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name, "--profile", "personal-management"]
   }
 }
 
@@ -51,10 +55,13 @@ provider "helm" {
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name]
+      args        = ["eks", "get-token", "--cluster-name", aws_eks_cluster.factory.name, "--profile", "personal-management"]
     }
 
   }
 }
 
+provider "tls" {
+
+}
 

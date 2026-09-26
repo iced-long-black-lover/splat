@@ -1,4 +1,19 @@
-# ------------------------------------ K8s Resources ------------------------------------ 
+# ------------------------------------ Data Sources ------------------------------------ 
+
+data "terraform_remote_state" "persistent" {
+  backend = "s3"
+
+  config = {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "factory/persistent/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+# ------------------------------------ EKS Cluster ------------------------------------ 
 
 # Configure EKS cluster with ArgoCD install 
 resource "aws_eks_cluster" "factory" {
@@ -55,144 +70,6 @@ resource "aws_eks_node_group" "factory" {
   }
 }
 
-# Instance of a chart deployed to k8s cluster 
-resource "helm_release" "argocd" {
-  name             = "argocd"
-  repository       = "https://argoproj.github.io/argo-helm" # Repo that stores the chart 
-  chart            = "argo-cd"                              # Path to the chart
-  namespace        = "argocd"
-  create_namespace = true
-
-  set = [{
-    name  = "server.service.type"
-    value = "LoadBalancer"
-  }]
-
-  depends_on = [aws_eks_node_group.factory] # Always create explicit deps 
-}
-
-variable "git_pat" {
-  description = "This is the github PAT used by ArgoCD to pull changes from default repo"
-  type        = string
-  sensitive   = true
-}
-
-# Store GitHub creds for ArgoCD to watch PRs 
-resource "kubernetes_secret_v1" "org_repo_creds" {
-  metadata {
-    name      = "org-repo-creds"
-    namespace = "argocd"
-    labels = {
-      "argocd.argoproj.io/secret-type" = "repo-creds"
-    }
-  }
-
-  data = {
-    type = "git"
-    url  = "https://github.com/iced-long-black-lover"
-
-    # GitHub authenticates on the token alone - any non-empty username works.
-    username = "iced-long-black-lover"
-    password = var.git_pat
-  }
-
-  depends_on = [helm_release.argocd]
-}
-
-# This resource use K8s API to interact with the cluster at plan time, so create the cluster first 
-# App of apps pattern
-# resource "kubernetes_manifest" "argocd_root_app" {
-#   manifest = {
-#     apiVersion = "argoproj.io/v1alpha1"
-#     kind       = "ApplicationSet"
-# 
-#     metadata = {
-#       name      = "myapps"
-#       namespace = "argocd" # ArgoCD only watches for application sets in the same namespace by default
-#     }
-# 
-#     spec = {
-#       goTemplate        = true
-#       goTemplateOptions = ["missingkey=error"] # Fail loudly if the template references an undefined key
-# 
-#       generators = [
-#         {
-#           pullRequest = {
-#             github = {
-#               owner = "kaydenpham27"
-#               repo  = "Self-Service-AWS-Developer-Platform"
-# 
-#               # For ArgoCD to fetch Github
-#               tokenRef = {
-#                 secretName = "github-pat"
-#                 key        = "token"
-#               }
-# 
-#               # Only watches PRs with these labels
-#               labels = ["preview"]
-#             }
-# 
-#             # Polling frequency
-#             requeueAfterSeconds = 60
-#           }
-#         }
-#       ]
-# 
-#       template = {
-#         metadata = {
-#           # Namespace name to be created, .number is the PR number
-#           name = "preview-{{.number}}"
-#           # Add finalizers to also delete deployments, services and ELBs
-#           finalizers = ["resources-finalizer.argocd.argoproj.io"]
-#           labels = {
-#             preview-for-pr = "{{.number}}"
-#           }
-#         }
-# 
-#         spec = {
-#           # Restrict to logical grouped project if needed
-#           project = "default"
-# 
-#           source = {
-#             repoURL = "https://github.com/kaydenpham27/Self-Service-AWS-Developer-Platform"
-# 
-#             # Always deploy the latest commit of the source branch
-#             targetRevision = "{{.head_sha}}"
-# 
-#             # Directory in the repo to render
-#             path = "app"
-#           }
-# 
-#           destination = {
-#             # Change this to k8s cluster endpoint if deploy to another cluster
-#             # Current setting tells argocd to deploy to the same cluster where it resides
-#             server = "https://kubernetes.default.svc"
-# 
-#             # One namespace per PR keeps previews isolated and makes cleanup atomic
-#             namespace = "preview-{{.number}}"
-#           }
-# 
-#           syncPolicy = {
-#             automated = {
-#               # Delete objects that disappear from the manifests
-#               prune = true
-# 
-#               # Revert manual edits made directly in the cluster
-#               selfHeal = true
-#             }
-#             syncOptions = [
-#               # The namespace above does not exist yet - ArgoCD must create it
-#               "CreateNamespace=true"
-#             ]
-#           }
-#         }
-#       }
-#     }
-#   }
-# }
-
-# ------------------------------------ IAM Resources ------------------------------------ 
-
 resource "aws_iam_role" "eks_node" {
   name = "${local.project.id}-eks-node-role"
   assume_role_policy = jsonencode({
@@ -219,6 +96,180 @@ resource "aws_iam_role_policy_attachment" "eks_node" {
   policy_arn = each.value
 }
 
+# ------------------------------------ ArgoCD ------------------------------------ 
+
+# Instance of a chart deployed to k8s cluster 
+resource "helm_release" "argocd" {
+  name             = "argocd"
+  repository       = "https://argoproj.github.io/argo-helm" # Repo that stores the chart 
+  chart            = "argo-cd"                              # Path to the chart
+  namespace        = "argocd"
+  create_namespace = true
+
+  set = [{
+    name  = "server.service.type"
+    value = "LoadBalancer"
+  }]
+
+  depends_on = [aws_eks_node_group.factory] # Always create explicit deps 
+}
+
+resource "helm_release" "argocd_root_app" {
+  name      = "argocd-root-app"
+  chart     = "${path.module}/../../../charts/root-app"
+  namespace = "argocd"
+
+  values = [yamlencode({
+    repoURL        = local.project.github_url
+    targetRevision = "main"
+    path           = "gitops"
+  })]
+
+  depends_on = [helm_release.argocd]
+}
+
+# Store GitHub creds for ArgoCD to watch PRs 
+# Use by services that use git clone or anything that needs username and password auth 
+resource "kubernetes_secret_v1" "github_pat_basic_auth_format" {
+  metadata {
+    name      = "github-pat-basic-auth-format"
+    namespace = "argocd"
+    labels = {
+      "argocd.argoproj.io/secret-type" = "repo-creds"
+    }
+  }
+
+  data = {
+    type = "git"
+    url  = "https://github.com/iced-long-black-lover"
+
+    # GitHub authenticates on the token alone - any non-empty username works.
+    username = "iced-long-black-lover"
+    password = var.git_pat
+  }
+
+  depends_on = [helm_release.argocd]
+}
+
+# Use by services that use github REST APIs 
+resource "kubernetes_secret_v1" "github_pat_token_format" {
+  metadata {
+    name      = "github-pat" # must match tokenRef.secretName in pr-preview.yaml
+    namespace = "argocd"
+  }
+
+  data = {
+    token = var.git_pat # key must match tokenRef.key
+  }
+
+  depends_on = [helm_release.argocd]
+}
 
 
+# ------------------------------------ Cluster OIDC Provider ------------------------------------ 
 
+data "tls_certificate" "eks" {
+  url = aws_eks_cluster.factory.identity[0].oidc[0].issuer
+}
+
+# Create IAM OIDC that points to cluster's OIDC issuer so that STS trusts cluster's signed tokens 
+resource "aws_iam_openid_connect_provider" "factory_eks_cluster" {
+  url             = aws_eks_cluster.factory.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"] # STS use OIDC token to mint temp IAM role creds 
+  thumbprint_list = [data.tls_certificate.eks.certificates[0].sha1_fingerprint]
+}
+
+
+# ------------------------------------ ExternalDNS ------------------------------------ 
+
+# Configure ExternalDNS app to create DNS records for services 
+resource "helm_release" "external_dns" {
+  name             = "external-dns"
+  repository       = "https://kubernetes-sigs.github.io/external-dns/"
+  chart            = "external-dns"
+  namespace        = "argocd"
+  create_namespace = true
+
+  depends_on = [aws_eks_node_group.factory]
+
+  values = [yamlencode({
+    provider      = { name = "aws" }
+    domainFilters = ["tkpham.com"] # only use the hosted zone with this domain
+    policy        = "upsert-only"  # prevents ExternalDNS from deleting any existing records
+    registry      = "txt"
+    txtOwnerId    = "Z00976962HIKMBIBL8734"
+
+    extraArgs = ["--aws-zone-type=public"]
+    env = [{
+      name  = "AWS_DEFAULT_REGION"
+      value = "ap-southeast-2" # EKS is deployed here
+    }]
+    sources = ["service", "ingress"]
+    serviceAccount = {
+      annotations = {
+        "eks.amazonaws.com/role-arn" = aws_iam_role.external_dns_irsa.arn
+      }
+    }
+  })]
+}
+
+# IAM role assumed by the external-dns pod through IRSA
+resource "aws_iam_role" "external_dns_irsa" {
+  name               = "external-dns-irsa"
+  assume_role_policy = data.aws_iam_policy_document.eks_assume_role.json
+}
+
+# Trust policy to allow only irsa from factory cluster to assume 
+data "aws_iam_policy_document" "eks_assume_role" {
+  statement {
+    effect = "Allow"
+    principals {
+      # Principal is not the pod but the OIDC provider 
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.factory_eks_cluster.arn]
+    }
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:sub"
+      values   = ["system:serviceaccount:argocd:external-dns"] # release namespace : chart SA name
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_policy" "allow_external_dns_updates" {
+  name        = "AllowExternalDNSUpdates"
+  description = "Allows ExternalDNS to make udpates to Route53 hosted zone"
+
+  policy = jsonencode({
+    "Version" = "2012-10-17",
+    "Statement" = [
+      {
+        "Effect" = "Allow",
+        "Action" = [
+          "route53:ChangeResourceRecordSets",
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResources"
+        ],
+        "Resource" = ["arn:aws:route53:::hostedzone/Z00976962HIKMBIBL8734"]
+      },
+      {
+        "Effect"   = "Allow",
+        "Action"   = ["route53:ListHostedZones"],
+        "Resource" = ["*"]
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "external_dns_route53" {
+  role       = aws_iam_role.external_dns_irsa.name
+  policy_arn = aws_iam_policy.allow_external_dns_updates.arn
+}
