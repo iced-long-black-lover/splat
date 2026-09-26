@@ -60,14 +60,28 @@ spec:
       # Restrict to logical grouped project if needed
       project: default
 
-      source:
-        repoURL: "{{.url}}"
+      # Multi-source to deploy platform Helm charts
+      sources:
+        - repoURL: "{{.url}}"
+          # Always deploy the latest commit of the source branch
+          targetRevision: "{{.head_sha}}"
 
-        # Always deploy the latest commit of the source branch
-        targetRevision: "{{.head_sha}}"
+          # Directory in the repo to render (set the convention to use deploy/
+          path: deploy
 
-        # Directory in the repo to render (set the convention to use deploy/
-        path: deploy
+        # Platform repo
+        - repoURL: "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform"
+          targetRevision: "main"
+          path: infra/charts/preview-ingress
+          helm:
+            # Defaults to the Application name, which exceeds Helm's 53-char
+            # release name limit once the repo name is prefixed.
+            releaseName: "preview-{{.number}}"
+
+            valuesObject:
+              host: "pr-{{.number}}.preview.tkpham.com"
+              serviceName: test-app
+              servicePort: 80
 
       destination:
         # Change this to k8s cluster endpoint if deploy to another cluster

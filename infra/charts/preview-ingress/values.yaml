@@ -1,0 +1,4 @@
+host: ""
+serviceName: ""
+servicePort: ""
+name: "ingress"
