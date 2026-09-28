@@ -50,6 +50,57 @@ resource "aws_eks_cluster" "factory" {
 #   depends_on = [aws_eks_access_entry.admin]
 # }
 
+# Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed 
+# from 17 to 110 pods
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name = aws_eks_cluster.factory.name
+  addon_name   = "vpc-cni"
+
+  # The addon already exists on a new cluster, so adopt it rather than fail
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  configuration_values = jsonencode({
+    env = {
+      ENABLE_PREFIX_DELEGATION = "true"
+      WARM_PREFIX_TARGET       = "1" # Keep one spare prefix warm, not a whole ENI
+    }
+  })
+}
+
+# Set max pods 
+resource "aws_launch_template" "factory_node" {
+  name_prefix = "${local.project.id}-factory-node-"
+
+  # Disk size moves here - a managed node group rejects disk_size once it has a
+  # launch template.
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      volume_size = 20
+      volume_type = "gp3"
+    }
+  }
+
+  user_data = base64encode(<<-EOT
+    MIME-Version: 1.0
+    Content-Type: multipart/mixed; boundary="//"
+
+    --//
+    Content-Type: application/node.eks.aws
+
+    apiVersion: node.eks.aws/v1alpha1
+    kind: NodeConfig
+    spec:
+      kubelet:
+        config:
+          maxPods: 110
+    --//--
+  EOT
+  )
+}
+
 resource "aws_eks_node_group" "factory" {
   cluster_name    = aws_eks_cluster.factory.name
   node_group_name = "${local.project.id}-factory-default-node-group"
@@ -60,7 +111,11 @@ resource "aws_eks_node_group" "factory" {
   instance_types = ["t3.medium"]
   capacity_type  = "ON_DEMAND"
   ami_type       = "AL2023_x86_64_STANDARD"
-  disk_size      = 20
+
+  launch_template {
+    id      = aws_launch_template.factory_node.id
+    version = aws_launch_template.factory_node.latest_version
+  }
 
   //! Always use one node, we are poor
   scaling_config {
@@ -116,8 +171,13 @@ resource "helm_release" "argocd" {
 
 resource "helm_release" "argocd_root_app" {
   name      = "argocd-root-app"
-  chart     = "${path.module}/../../../charts/root-app"
+  chart     = local.root_app_chart
   namespace = "argocd"
+
+  set = [{
+    name  = "chartChecksum"
+    value = sha1(join("", [for f in fileset(local.root_app_chart, "**") : filesha1("${local.root_app_chart}/${f}")]))
+  }]
 
   values = [yamlencode({
     repoURL        = local.project.github_url
@@ -194,10 +254,13 @@ resource "helm_release" "external_dns" {
 
   values = [yamlencode({
     provider      = { name = "aws" }
-    domainFilters = ["tkpham.com"] # only use the hosted zone with this domain
-    policy        = "upsert-only"  # prevents ExternalDNS from deleting any existing records
-    registry      = "txt"
-    txtOwnerId    = "Z00976962HIKMBIBL8734"
+    domainFilters = ["preview.tkpham.com"] # dedicated zone, delegated from the apex
+
+    # sync lets records be deleted when a PR closes. Safe only because the zone
+    # above contains nothing but preview hostnames.
+    policy     = "sync"
+    registry   = "txt"
+    txtOwnerId = local.previewHostedZoneID
 
     extraArgs = ["--aws-zone-type=public"]
     env = [{
@@ -258,7 +321,7 @@ resource "aws_iam_policy" "allow_external_dns_updates" {
           "route53:ListResourceRecordSets",
           "route53:ListTagsForResources"
         ],
-        "Resource" = ["arn:aws:route53:::hostedzone/Z00976962HIKMBIBL8734"]
+        "Resource" = ["arn:aws:route53:::hostedzone/${local.previewHostedZoneID}"]
       },
       {
         "Effect"   = "Allow",
@@ -273,3 +336,153 @@ resource "aws_iam_role_policy_attachment" "external_dns_route53" {
   role       = aws_iam_role.external_dns_irsa.name
   policy_arn = aws_iam_policy.allow_external_dns_updates.arn
 }
+
+# ------------------------------------ Nginx Ingress Controller ----------------------------------- 
+
+resource "helm_release" "ingress_nginx" {
+  name             = "ingress-controller"
+  repository       = "https://kubernetes.github.io/ingress-nginx"
+  chart            = "ingress-nginx"
+  namespace        = "ingress-nginx"
+  create_namespace = true
+
+  depends_on = [aws_eks_node_group.factory]
+
+  # One wildcard record on the shared ingress load balancer covers every
+  # preview host, so no per-PR record has to be created or cleaned up.
+  values = [yamlencode({
+    controller = {
+      service = {
+        annotations = {
+          "external-dns.alpha.kubernetes.io/hostname" = "*.preview.tkpham.com"
+        }
+      }
+
+      extraArgs = {
+        default-ssl-certificate = "ingress-nginx/preview-wildcard-tls"
+      }
+
+      config = {
+        force-ssl-redirect = "true"
+      }
+    }
+  })]
+}
+
+# ------------------------------------ Cert Manager -----------------------------------
+
+# Certification manager to directly manager TLS terminations and issues certs 
+resource "helm_release" "cert_manager" {
+  name             = "cert-manager"
+  repository       = "https://charts.jetstack.io"
+  chart            = "cert-manager"
+  namespace        = "cert-manager"
+  version          = "v1.21.2"
+  create_namespace = true
+
+  depends_on = [aws_eks_node_group.factory]
+
+  values = [yamlencode({
+    # Certificate, Issuer and ClusterIssuer are CRDs, we need these 
+    crds = {
+      enabled = true
+    }
+
+    # A post-install hook Job that only verifies the webhook is answering. On a
+    # single t3.medium the node hits the VPC CNI pod cap (17) before it can be
+    # scheduled, and the timed-out hook fails the whole release.
+    startupapicheck = {
+      enabled = false
+    }
+
+    serviceAccount = {
+      annotations = {
+        "eks.amazonaws.com/role-arn" : aws_iam_role.cert_manager_irsa.arn
+      }
+    }
+  })]
+}
+
+# IAM role assumed by the cert-manager pod through IRSA
+resource "aws_iam_role" "cert_manager_irsa" {
+  name               = "cert-manager-irsa"
+  assume_role_policy = data.aws_iam_policy_document.eks_cert_manager_assume_role.json
+}
+
+data "aws_iam_policy_document" "eks_cert_manager_assume_role" {
+  statement {
+    effect = "Allow"
+    principals {
+      # Principal is not the pod but the OIDC provider 
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.factory_eks_cluster.arn]
+    }
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:sub"
+      values   = ["system:serviceaccount:cert-manager:cert-manager"] # release namespace : chart SA name
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_policy" "allow_cert_manager_route_53" {
+  name        = "AllowCertManagerRoute53"
+  description = "Allows Cert Manager to add records to Route53 to solve the DNS01 challenge"
+
+  policy = jsonencode({
+    "Version" = "2012-10-17",
+    "Statement" = [
+      {
+        "Effect" : "Allow",
+        "Action" : "route53:GetChange",
+        "Resource" : "arn:aws:route53:::change/*"
+      },
+      {
+        "Effect" : "Allow",
+        "Action" : [
+          "route53:ChangeResourceRecordSets",
+          "route53:ListResourceRecordSets"
+        ],
+        "Resource" : "arn:aws:route53:::hostedzone/${local.previewHostedZoneID}",
+        "Condition" : {
+          "ForAllValues:StringEquals" : {
+            "route53:ChangeResourceRecordSetsRecordTypes" : ["TXT"]
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "cert_manager_route53" {
+  role       = aws_iam_role.cert_manager_irsa.name
+  policy_arn = aws_iam_policy.allow_cert_manager_route_53.arn
+}
+
+# Issuer represents the CAs, is needed to response to cert signing requests from the Certification manager
+resource "helm_release" "cert_issuer" {
+  name      = "cert-issuer"
+  chart     = local.cert_issuer_chart
+  namespace = "cert-manager"
+
+  depends_on = [helm_release.cert_manager]
+
+  # Need this to trigger update when editted
+  set = [{
+    name  = "chartChecksum"
+    value = sha1(join("", [for f in fileset(local.cert_issuer_chart, "**") : filesha1("${local.cert_issuer_chart}/${f}")]))
+  }]
+
+  values = [yamlencode({
+    hostedZoneID = local.previewHostedZoneID
+  })]
+}
+

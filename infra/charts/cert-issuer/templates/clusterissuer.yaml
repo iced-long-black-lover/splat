@@ -1,0 +1,32 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.name }}
+spec:
+  acme: # Configure ACME issuer to communicate with ACME server 
+    email: "kienpt5kkd@gmail.com"
+
+    # Our current cert manager version supports profile 
+    profile: "tlsserver"
+    server: {{ .Values.server }}
+
+    privateKeySecretRef:
+      # Secret resource to store account's private key, to prove identity to Let's encrypt 
+      # Secret manager will create this automatically with this name
+      name: {{ .Values.name }}-account-key 
+    solvers: 
+    - dns01: 
+        # No configs needed for route53 because cert manager pod use ambient creds to fill that in.
+        # In our project, we use IRSA
+        route53: {
+           hostedZoneID: {{ .Values.hostedZoneID }}
+        }
+      selector:
+        dnsNames:
+          - "*.preview.tkpham.com" 
+        dnsZones:
+          - "tkpham.com"
+        
+
+
+

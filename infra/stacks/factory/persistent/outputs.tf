@@ -22,3 +22,8 @@ output "ecr_repository_arn" {
   description = "ARN of the platform ECR repository"
   value       = aws_ecr_repository.artifacts.arn
 }
+
+output "preview_hosted_zone_id" {
+  description = "Zone that preview hostnames are created in"
+  value       = aws_route53_zone.preview.zone_id
+}

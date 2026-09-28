@@ -106,3 +106,32 @@ resource "aws_ecr_repository_policy" "artifacts" {
     ]
   })
 }
+
+# ------------------------------------ DNS ------------------------------------ 
+
+# A dedicated zone for preview hostnames
+resource "aws_route53_zone" "preview" {
+  name = "preview.tkpham.com"
+}
+
+# Set TTL small so that dev's host or router doesn't cache this forever 
+resource "aws_route53_record" "preview_soa" {
+  zone_id = aws_route53_zone.preview.zone_id
+  name    = aws_route53_zone.preview.name
+  type    = "SOA"
+  ttl     = 60
+
+  allow_overwrite = true
+
+  records = [
+    "${aws_route53_zone.preview.name_servers[0]}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"
+  ]
+}
+
+resource "aws_route53_record" "preview_delegation" {
+  zone_id = "Z00976962HIKMBIBL8734" # tkpham.com
+  name    = "preview.tkpham.com"
+  type    = "NS"
+  ttl     = 300
+  records = aws_route53_zone.preview.name_servers
+}
