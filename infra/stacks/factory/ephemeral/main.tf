@@ -388,13 +388,6 @@ resource "helm_release" "cert_manager" {
       enabled = true
     }
 
-    # A post-install hook Job that only verifies the webhook is answering. On a
-    # single t3.medium the node hits the VPC CNI pod cap (17) before it can be
-    # scheduled, and the timed-out hook fails the whole release.
-    startupapicheck = {
-      enabled = false
-    }
-
     serviceAccount = {
       annotations = {
         "eks.amazonaws.com/role-arn" : aws_iam_role.cert_manager_irsa.arn

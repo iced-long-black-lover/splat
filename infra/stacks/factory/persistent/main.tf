@@ -72,6 +72,79 @@ resource "aws_iam_role" "eks_cluster" {
   })
 }
 
+# Role to be assumed by GitHub action to publish image to ECR 
+
+# Configure OIDC token provider trusted by AWS so that we can exchange for STS token later. 
+# I've configured this beforehand somewhere so just import it now
+data "aws_iam_openid_connect_provider" "github_actions" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+data "aws_iam_policy_document" "github_actions_assume_role" {
+  statement {
+    effect = "Allow"
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn] # Configure OIDC provider is an IAM entity 
+    }
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    # Match all repos and their PRs in the org 
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:iced-long-black-lover@333636200/*:*"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_actions" {
+  name               = "github-actions"
+  assume_role_policy = data.aws_iam_policy_document.github_actions_assume_role.json
+}
+
+resource "aws_iam_policy" "allow_ecr_access" {
+  name        = "AllowGitHubActionsEcrAccess"
+  description = "Allows GitHub Actions to push and delete application images in the shared registry"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # Can't be scoped to a repo 
+        Effect   = "Allow"
+        Action   = "ecr:GetAuthorizationToken"
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload",
+          "ecr:PutImage",
+          "ecr:BatchDeleteImage",
+          "ecr:ListImages"
+        ]
+        Resource = aws_ecr_repository.artifacts.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_actions_ecr" {
+  role       = aws_iam_role.github_actions.name
+  policy_arn = aws_iam_policy.allow_ecr_access.arn
+}
+
+
 # ------------------------------------ ECR Resources ------------------------------------ 
 
 resource "aws_ecr_repository" "artifacts" {
