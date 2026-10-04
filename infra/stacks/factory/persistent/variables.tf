@@ -10,7 +10,7 @@ locals {
   }
 
   project = {
-    id = "self-service-developer-platform"
+    id = "ssdp-factory"
   }
 
   tags = {

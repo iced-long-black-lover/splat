@@ -27,3 +27,8 @@ output "preview_hosted_zone_id" {
   description = "Zone that preview hostnames are created in"
   value       = aws_route53_zone.preview.zone_id
 }
+
+output "workload_preview_dns_role_arn" {
+  description = "Role workload clusters assume to write records in the preview zone"
+  value       = aws_iam_role.workload_preview_dns.arn
+}

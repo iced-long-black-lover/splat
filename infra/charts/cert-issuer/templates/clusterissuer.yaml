@@ -17,10 +17,12 @@ spec:
     solvers: 
     - dns01: 
         # No configs needed for route53 because cert manager pod use ambient creds to fill that in.
-        # In our project, we use IRSA
-        route53: {
-           hostedZoneID: {{ .Values.hostedZoneID }}
-        }
+        route53:
+          hostedZoneID: {{ .Values.hostedZoneID }}
+          {{- with .Values.role }}
+          # Zone lives in another account - assumed on top of the ambient IRSA identity
+          role: {{ . }}
+          {{- end }}
       selector:
         dnsNames:
           - "*.preview.tkpham.com" 

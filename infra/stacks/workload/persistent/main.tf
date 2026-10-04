@@ -72,31 +72,6 @@ resource "aws_iam_role_policy_attachment" "workload_eks_cluster" {
   role       = aws_iam_role.workload_eks_cluster.name
 }
 
-# ------------------------------------ EKS Node Role ------------------------------------ 
-
-resource "aws_iam_role" "workload_eks_node" {
-  name = "${local.project.id}-cluster-node-role"
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = [
-          "sts:AssumeRole",
-        ]
-        Effect = "Allow"
-        Principal = {
-          Service = "ec2.amazonaws.com"
-        }
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "workload_eks_node_ecr" {
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-  role       = aws_iam_role.workload_eks_node.name
-}
-
 # ------------------------------------ ArgoCD Cross-Account Access ------------------------------------
 
 # Role to be used by ArgoCD in management account to perform cross-account deployment 

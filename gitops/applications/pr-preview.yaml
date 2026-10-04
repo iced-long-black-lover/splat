@@ -84,9 +84,9 @@ spec:
               servicePort: 80
 
       destination:
-        # Change this to k8s cluster endpoint if deploy to another cluster
-        # Current setting tells argocd to deploy to the same cluster where it resides
-        server: https://kubernetes.default.svc
+        # Resolved against the "name" field of the cluster secret the factory
+        # stack creates instead of cluster URL.
+        name: workload-cluster-dev
 
         # One namespace per PR keeps previews isolated and makes cleanup atomic.
         namespace: "preview-{{.repository}}-{{.number}}"

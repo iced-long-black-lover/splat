@@ -13,11 +13,40 @@ data "terraform_remote_state" "persistent" {
 
 data "aws_caller_identity" "current" {}
 
+data "terraform_remote_state" "workload_ephemeral" {
+  for_each = local.workload_envs
+
+  backend = "s3"
+
+  workspace = each.key
+
+  config = {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "workload/ephemeral/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
+}
+
+data "terraform_remote_state" "workload_persistent" {
+  for_each = local.workload_envs
+
+  backend   = "s3"
+  workspace = each.key
+
+  config = {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "workload/persistent/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
+}
+
 # ------------------------------------ EKS Cluster ------------------------------------ 
 
 # Configure EKS cluster with ArgoCD install 
 resource "aws_eks_cluster" "factory" {
-  name = "${local.project.id}-factory-default-cluster"
+  name = "${local.project.id}-default-cluster"
 
   access_config {
     authentication_mode                         = "API"
@@ -50,7 +79,7 @@ resource "aws_eks_cluster" "factory" {
 #   depends_on = [aws_eks_access_entry.admin]
 # }
 
-# Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed 
+# Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed
 # from 17 to 110 pods
 resource "aws_eks_addon" "vpc_cni" {
   cluster_name = aws_eks_cluster.factory.name
@@ -70,7 +99,7 @@ resource "aws_eks_addon" "vpc_cni" {
 
 # Set max pods 
 resource "aws_launch_template" "factory_node" {
-  name_prefix = "${local.project.id}-factory-node-"
+  name_prefix = "${local.project.id}-node-"
 
   # Disk size moves here - a managed node group rejects disk_size once it has a
   # launch template.
@@ -103,7 +132,7 @@ resource "aws_launch_template" "factory_node" {
 
 resource "aws_eks_node_group" "factory" {
   cluster_name    = aws_eks_cluster.factory.name
-  node_group_name = "${local.project.id}-factory-default-node-group"
+  node_group_name = "${local.project.id}-default-node-group"
   node_role_arn   = aws_iam_role.eks_node.arn
   depends_on      = [aws_iam_role_policy_attachment.eks_node] # Avoid race condition with role policy 
   subnet_ids      = local.subnet_ids
@@ -165,6 +194,24 @@ resource "helm_release" "argocd" {
     name  = "server.service.type"
     value = "LoadBalancer"
   }]
+
+  values = [yamlencode({
+    controller = {
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = aws_iam_role.argocd_irsa.arn
+        }
+      }
+    }
+    # Set this up so ArgoCD can show stuff from workload cluster 
+    server = {
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = aws_iam_role.argocd_irsa.arn
+        }
+      }
+    }
+  })]
 
   depends_on = [aws_eks_node_group.factory] # Always create explicit deps 
 }
@@ -479,3 +526,90 @@ resource "helm_release" "cert_issuer" {
   })]
 }
 
+# ------------------------------------ Workload Cluster ------------------------------------ 
+
+resource "aws_iam_role" "argocd_irsa" {
+  name               = "argocd-irsa"
+  assume_role_policy = data.aws_iam_policy_document.argocd_assume_role.json
+}
+
+data "aws_iam_policy_document" "argocd_assume_role" {
+  statement {
+    effect = "Allow"
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.factory_eks_cluster.arn]
+    }
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:sub"
+      values = [
+        "system:serviceaccount:argocd:argocd-application-controller",
+        "system:serviceaccount:argocd:argocd-server",
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${replace(aws_iam_openid_connect_provider.factory_eks_cluster.url, "https://", "")}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+  }
+}
+
+# ArgoCD IRSA needs to assume a role in workload account to interact with its cluster 
+resource "aws_iam_policy" "allow_argocd_cross_account_deploy" {
+  name        = "AllowArgoCDCrossAccountDeploy"
+  description = "Allows ArgoCD in the factory to assume the deploy role in workload accounts"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "sts:AssumeRole"
+        Resource = values(local.argocd_cross_account_deploy_role_arns)
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "argocd_cross_account_deploy" {
+  role       = aws_iam_role.argocd_irsa.name
+  policy_arn = aws_iam_policy.allow_argocd_cross_account_deploy.arn
+}
+
+# Registers the workload cluster with ArgoCD, mint access token through AWS CLI 
+resource "kubernetes_secret_v1" "workload_cluster" {
+  for_each = local.workload_clusters
+
+  metadata {
+    name      = "workload-cluster-${each.key}"
+    namespace = "argocd"
+    labels = {
+      "argocd.argoproj.io/secret-type" = "cluster"
+    }
+  }
+
+  data = {
+    # ArgoCD requires a unique cluster name, and the EKS cluster names are
+    # identical across workload accounts - so the environment names it.
+    name   = "workload-cluster-${each.key}"
+    server = each.value.endpoint
+
+    config = jsonencode({
+      awsAuthConfig = {
+        clusterName = each.value.name
+        roleARN     = local.argocd_cross_account_deploy_role_arns[each.key]
+      }
+      tlsClientConfig = {
+        insecure = false
+        caData   = each.value.ca_data
+      }
+    })
+  }
+
+  depends_on = [helm_release.argocd]
+}

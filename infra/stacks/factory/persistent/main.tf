@@ -208,3 +208,60 @@ resource "aws_route53_record" "preview_delegation" {
   ttl     = 300
   records = aws_route53_zone.preview.name_servers
 }
+
+# ------------------------------------ Cross-Account Access ------------------------------------ 
+
+resource "aws_iam_role" "workload_preview_dns" {
+  name = "${local.project.id}-workload-preview-dns-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          AWS = [for id in values(local.workload_account_ids) : "arn:aws:iam::${id}:root"]
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_policy" "allow_preview_dns" {
+  name        = "AllowWorkloadPreviewDns"
+  description = "Record writes in the preview zone for external-dns and cert-manager running in workload accounts"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "route53:ChangeResourceRecordSets",
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResources"
+        ]
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.preview.zone_id}"
+      },
+      {
+        # cert-manager polls this while a DNS-01 challenge propagates
+        Effect   = "Allow"
+        Action   = "route53:GetChange"
+        Resource = "arn:aws:route53:::change/*"
+      },
+      {
+        # Account-wide list calls - cannot be resource-scoped
+        Effect   = "Allow"
+        Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "workload_preview_dns" {
+  role       = aws_iam_role.workload_preview_dns.name
+  policy_arn = aws_iam_policy.allow_preview_dns.arn
+}
+
