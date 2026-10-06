@@ -23,7 +23,8 @@ locals {
   factory_preview_dns_role_arn = data.terraform_remote_state.factory_persistent.outputs.workload_preview_dns_role_arn
   preview_hosted_zone_id       = data.terraform_remote_state.factory_persistent.outputs.preview_hosted_zone_id
 
-  cert_issuer_chart = "${path.module}/../../../charts/cert-issuer"
+  cert_issuer_chart         = "${path.module}/../../../charts/cert-issuer"
+  preview_certificate_chart = "${path.module}/../../../charts/preview-certificate"
 
   vpc_id           = data.terraform_remote_state.persistent.outputs.vpc_id
   subnet_ids       = data.terraform_remote_state.persistent.outputs.subnet_ids

@@ -64,7 +64,6 @@ resource "aws_eks_node_group" "workload" {
   }
 }
 
-# Need to additionally allow personal-management to interact with the cluster to do terraform apply 
 resource "aws_eks_access_entry" "workload_argocd_deploy" {
   cluster_name  = aws_eks_cluster.workload.name
   principal_arn = local.argocd_cross_account_deploy_role_arn
@@ -73,7 +72,7 @@ resource "aws_eks_access_entry" "workload_argocd_deploy" {
 
 resource "aws_eks_access_policy_association" "workload_argocd_deploy" {
   cluster_name  = aws_eks_cluster.workload.name
-  principal_arn = data.aws_caller_identity.current.arn
+  principal_arn = local.argocd_cross_account_deploy_role_arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
   access_scope {
@@ -257,6 +256,19 @@ resource "helm_release" "cert_issuer" {
     # IRSA has given cert-manager an identity here.
     role = local.factory_preview_dns_role_arn
   })]
+}
+
+resource "helm_release" "preview_certificate" {
+  name      = "preview-certificate"
+  chart     = local.preview_certificate_chart
+  namespace = helm_release.ingress_nginx.namespace
+
+  depends_on = [helm_release.cert_issuer]
+
+  set = [{
+    name  = "chartChecksum"
+    value = sha1(join("", [for f in fileset(local.preview_certificate_chart, "**") : filesha1("${local.preview_certificate_chart}/${f}")]))
+  }]
 }
 
 # ------------------------------------ ExternalDNS ------------------------------------ 
