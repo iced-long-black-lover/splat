@@ -1,5 +1,5 @@
 locals {
-  workload_envs = toset(["dev"]) // Add if there are more workspaces
+  workload_envs = toset(["dev"]) // Add "prd" once stacks/workload/prd is applied
 
   workload_clusters = {
     for env, state in data.terraform_remote_state.workload_ephemeral : env => {

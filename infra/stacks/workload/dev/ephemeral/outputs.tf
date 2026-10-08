@@ -1,14 +1,14 @@
 output "cluster_name" {
   description = "Name of the workload EKS cluster"
-  value       = aws_eks_cluster.workload.name
+  value       = module.cluster.cluster_name
 }
 
 output "cluster_endpoint" {
   description = "API server endpoint ArgoCD connects to"
-  value       = aws_eks_cluster.workload.endpoint
+  value       = module.cluster.cluster_endpoint
 }
 
 output "cluster_ca_data" {
   description = "Base64 CA bundle that authenticates the API server"
-  value       = aws_eks_cluster.workload.certificate_authority[0].data
+  value       = module.cluster.cluster_ca_data
 }
