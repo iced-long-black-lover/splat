@@ -148,14 +148,22 @@ infra/
     factory/persistent    # VPC, EKS cluster role, shared ECR, GitHub Actions role,
                           # preview DNS zone, cross-account DNS role
     factory/ephemeral     # EKS cluster, node group, ArgoCD, root app, workload cluster registration
-    workload/persistent   # per-account VPC, EKS cluster role, ArgoCD cross-account deploy role
-    workload/ephemeral    # per-account EKS cluster, ingress-nginx, cert-manager, external-dns
+    workload/dev/
+      persistent          # VPC, EKS cluster role, ArgoCD cross-account deploy role
+      ephemeral           # EKS cluster, plus the preview environment
+    workload/prd/
+      persistent          # same foundation as dev, in its own VPC range
+      ephemeral           # EKS cluster only - prod gets no previews
+  modules/
+    workload-foundation/  # network, cluster role and deploy role shared by every environment
+    eks-cluster/          # cluster, node group, OIDC provider, ArgoCD access entry
+    preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
   charts/
     root-app/             # ArgoCD app-of-apps that syncs gitops/
     cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
     preview-certificate/  # wildcard certificate ingress-nginx serves for every preview
     preview-ingress/      # one Ingress per preview, rendered by the pr-preview ApplicationSet
-  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the workspace
+  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 gitops/
   applications/           # ArgoCD ApplicationSet that creates PR previews
 app/                      # earlier sample app, superseded by the test-app repository
@@ -170,8 +178,12 @@ Requires Terraform 1.15+, the AWS CLI, and these AWS profiles:
 | --------------------- | ------------------------------------------------------ |
 | `personal-management` | Factory, and the S3 bucket holding all Terraform state |
 | `personal-dev`        | Dev workload                                           |
+| `personal-prd`        | Prod workload                                          |
 
-Each workload stack uses one Terraform workspace per environment (`dev`, `prd`).
+Each workload environment has its own stacks under `infra/stacks/workload/<env>/`, with
+its own state file. The stacks share their resources through `infra/modules/`, so dev and
+prod differ only where their configuration says so. Each stack also pins its AWS account,
+so a profile pointing at the wrong account fails before anything changes.
 
 ### Apply order
 
@@ -182,6 +194,11 @@ this order:
 2. `workload/ephemeral` - reads the preview zone and DNS role from `factory/persistent`
 3. `factory/ephemeral` - reads the workload cluster endpoints and deploy roles to register
    them with ArgoCD
+
+The factory registers only the environments listed in `workload_envs` in
+`infra/stacks/factory/ephemeral/variables.tf`, which starts as `dev`. To add prod, apply
+its stacks with `ssdp -e prd workload apply`, add `"prd"` to that list, then apply
+`factory/ephemeral` again.
 
 ### Install ssdp
 
@@ -221,8 +238,8 @@ ssdp [-e <env>] <target> <terraform command> [terraform args...]
 - **Commands:** any Terraform command (`init`, `plan`, `show`, `apply`, `output`,
   `destroy`, ...). `diff` is an alias for `plan`. Everything after the command is passed
   to Terraform unchanged.
-- **Environment:** `-e <env>` (or `SSDP_ENV`) picks the workload account's Terraform
-  workspace. It defaults to `dev`. Workload stacks select it automatically.
+- **Environment:** `-e <env>` (or `SSDP_ENV`) picks which `stacks/workload/<env>/`
+  directory the workload targets run in. It defaults to `dev`.
 
 ```bash
 ssdp factory plan
