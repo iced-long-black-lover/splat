@@ -4,8 +4,8 @@ output "vpc_id" {
 }
 
 output "subnet_ids" {
-  description = "Workload subnet IDs, one per AZ"
-  value       = values(aws_subnet.public)[*].id
+  description = "Subnets the cluster and nodes run in, private when private networking is on, else public"
+  value       = local.private_networking ? values(aws_subnet.private)[*].id : values(aws_subnet.public)[*].id
 }
 
 output "cluster_role_arn" {

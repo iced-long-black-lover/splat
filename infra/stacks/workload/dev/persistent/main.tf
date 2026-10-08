@@ -3,7 +3,7 @@ module "foundation" {
 
   name                  = local.project.id
   vpc_cidr              = local.vpc_cidr
-  subnets               = local.subnets
+  public_subnets        = local.public_subnets
   management_account_id = local.management_account_id
   tags                  = local.tags
 }

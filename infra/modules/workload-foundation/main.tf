@@ -10,18 +10,34 @@ resource "aws_vpc" "this" {
   tags = var.tags
 }
 
-# One subnet per AZ - EKS requires at least 2 AZs for HA
+locals {
+  private_networking = length(var.private_subnets) > 0
+}
+
 resource "aws_subnet" "public" {
-  for_each = var.subnets
+  for_each = var.public_subnets
 
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.key
   cidr_block              = each.value
-  map_public_ip_on_launch = true # For nodes to talk to the Internet
+  map_public_ip_on_launch = true
 
   tags = merge(var.tags, {
-    Name                     = "${var.name}-subnet-${each.key}"
-    "kubernetes.io/role/elb" = 1 # AWS controller finds this to provision public load balancers
+    Name                     = "${var.name}-public-${each.key}"
+    "kubernetes.io/role/elb" = 1 # Where the AWS controllers place internet-facing load balancers
+  })
+}
+
+resource "aws_subnet" "private" {
+  for_each = var.private_subnets
+
+  vpc_id            = aws_vpc.this.id
+  availability_zone = each.key
+  cidr_block        = each.value
+
+  tags = merge(var.tags, {
+    Name                              = "${var.name}-private-${each.key}"
+    "kubernetes.io/role/internal-elb" = 1 # Where the AWS controllers place internal load balancers
   })
 }
 
@@ -44,6 +60,45 @@ resource "aws_route_table_association" "public" {
 
   subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
+}
+
+# ------------------------------------ Private Egress ------------------------------------
+
+resource "aws_eip" "nat" {
+  for_each = var.private_subnets
+
+  domain = "vpc"
+  tags   = merge(var.tags, { Name = "${var.name}-nat-${each.key}" })
+}
+
+resource "aws_nat_gateway" "this" {
+  for_each = var.private_subnets
+
+  allocation_id = aws_eip.nat[each.key].id
+  subnet_id     = aws_subnet.public[each.key].id
+  tags          = merge(var.tags, { Name = "${var.name}-nat-${each.key}" })
+
+  depends_on = [aws_internet_gateway.this]
+}
+
+resource "aws_route_table" "private" {
+  for_each = var.private_subnets
+
+  vpc_id = aws_vpc.this.id
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.this[each.key].id
+  }
+
+  tags = merge(var.tags, { Name = "${var.name}-private-${each.key}" })
+}
+
+resource "aws_route_table_association" "private" {
+  for_each = aws_subnet.private
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private[each.key].id
 }
 
 # ------------------------------------ EKS Cluster Role ------------------------------------

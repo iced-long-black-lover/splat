@@ -152,7 +152,7 @@ infra/
       persistent          # VPC, EKS cluster role, ArgoCD cross-account deploy role
       ephemeral           # EKS cluster, plus the preview environment
     workload/prd/
-      persistent          # same foundation as dev, in its own VPC range
+      persistent          # same foundation as dev, plus private subnets and NAT for the nodes
       ephemeral           # EKS cluster only - prod gets no previews
   modules/
     workload-foundation/  # network, cluster role and deploy role shared by every environment
