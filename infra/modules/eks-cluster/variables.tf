@@ -39,3 +39,21 @@ variable "node_count" {
   })
   default = { min = 1, max = 1, desired = 1 }
 }
+
+variable "private_endpoint" {
+  description = "Serve the Kubernetes API only inside the VPC, allowing HTTPS from vpc_cidr"
+  type        = bool
+  default     = false
+}
+
+variable "vpc_id" {
+  description = "VPC of the cluster, required with private_endpoint"
+  type        = string
+  default     = null
+}
+
+variable "vpc_cidr" {
+  description = "CIDR allowed to reach the private API endpoint, required with private_endpoint"
+  type        = string
+  default     = null
+}

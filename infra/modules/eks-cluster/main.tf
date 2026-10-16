@@ -12,7 +12,38 @@ resource "aws_eks_cluster" "this" {
 
   vpc_config {
     subnet_ids = var.subnet_ids
+
+    endpoint_private_access = var.private_endpoint
+    endpoint_public_access  = !var.private_endpoint
+    security_group_ids      = var.private_endpoint ? [aws_security_group.api[0].id] : null
   }
+
+  lifecycle {
+    precondition {
+      condition     = !var.private_endpoint || (var.vpc_id != null && var.vpc_cidr != null)
+      error_message = "private_endpoint needs vpc_id and vpc_cidr for the API security group."
+    }
+  }
+}
+
+# Limits the private API endpoint to HTTPS from inside the VPC
+resource "aws_security_group" "api" {
+  count = var.private_endpoint ? 1 : 0
+
+  name        = "${var.name}-cluster-api"
+  description = "HTTPS to the EKS API from inside the VPC"
+  vpc_id      = var.vpc_id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "api_https" {
+  count = var.private_endpoint ? 1 : 0
+
+  security_group_id = aws_security_group.api[0].id
+  description       = "HTTPS from the VPC"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = var.vpc_cidr
 }
 
 resource "aws_eks_node_group" "this" {
