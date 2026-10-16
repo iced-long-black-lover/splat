@@ -17,3 +17,8 @@ output "argocd_cross_account_deploy_role_arn" {
   description = "ARN of the role ArgoCD in the factory assumes to deploy into this account"
   value       = aws_iam_role.argocd_deploy.arn
 }
+
+output "vpc_cidr" {
+  description = "CIDR block of the workload VPC"
+  value       = aws_vpc.this.cidr_block
+}

@@ -17,3 +17,8 @@ output "argocd_cross_account_deploy_role_arn" {
   description = "ARN of the role ArgoCD in the factory assumes to deploy into this account"
   value       = module.foundation.argocd_cross_account_deploy_role_arn
 }
+
+output "vpc_cidr" {
+  description = "CIDR block of the workload VPC, allowed to reach the private cluster API"
+  value       = module.foundation.vpc_cidr
+}
