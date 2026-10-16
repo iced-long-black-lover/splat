@@ -22,3 +22,13 @@ output "oidc_issuer" {
   description = "OIDC issuer host without the scheme, the prefix of IRSA condition keys"
   value       = replace(aws_iam_openid_connect_provider.eks.url, "https://", "")
 }
+
+output "cluster_arn" {
+  description = "ARN of the EKS cluster"
+  value       = aws_eks_cluster.this.arn
+}
+
+output "cluster_version" {
+  description = "Kubernetes minor version of the cluster, e.g. 1.33"
+  value       = aws_eks_cluster.this.version
+}
