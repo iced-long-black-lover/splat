@@ -12,3 +12,8 @@ output "cluster_ca_data" {
   description = "Base64 CA bundle that authenticates the API server"
   value       = module.cluster.cluster_ca_data
 }
+
+output "bastion_connect_command" {
+  description = "Opens a shell on the bastion, the only way to reach the private cluster API"
+  value       = module.bastion.connect_command
+}
