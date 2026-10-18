@@ -5,7 +5,7 @@ resource "aws_eks_cluster" "this" {
 
   access_config {
     authentication_mode                         = "API"
-    bootstrap_cluster_creator_admin_permissions = true # Set "false" and specify explicitly the role that has admin permissions in case multiple devs apply this same stack
+    bootstrap_cluster_creator_admin_permissions = true # Set to "true" for convenience only, set to "false" to force IAM users to assume the provisioned cluster admin role 
   }
 
   role_arn = var.cluster_role_arn
@@ -47,6 +47,32 @@ resource "aws_vpc_security_group_ingress_rule" "api_https" {
 }
 
 # ------------------------------------ Worker Nodes ------------------------------------
+
+resource "aws_iam_role" "eks_node" {
+  name = "${var.name}-eks-node-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "ec2.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "eks_node" {
+  for_each = toset([
+    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  ])
+  role       = aws_iam_role.eks_node.name
+  policy_arn = each.value
+}
 
 # Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed
 # from 17 to 110 pods
@@ -124,51 +150,17 @@ resource "aws_eks_node_group" "this" {
   }
 }
 
-# ------------------------------------ ArgoCD Cross-Account Access ------------------------------------
+# ------------------------------------ Cluster OIDC Provider ------------------------------------
 
-# Role to be used by ArgoCD in management account to perform cross-account deployment
-resource "aws_iam_role" "argocd_deploy" {
-  count = var.management_account_id != null ? 1 : 0
-
-  name = "${var.name}-argocd-cross-account-deploy-role"
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = [
-          "sts:AssumeRole",
-        ]
-        Effect = "Allow"
-        Principal = {
-          Service = "ec2.amazonaws.com"
-          AWS     = "arn:aws:iam::${var.management_account_id}:root"
-        }
-      }
-    ]
-  })
+data "tls_certificate" "eks" {
+  url = aws_eks_cluster.this.identity[0].oidc[0].issuer
 }
 
-# Allow the above cross-account deployment role to use K8S API 
-resource "aws_eks_access_entry" "argocd_deploy" {
-  count = var.management_account_id != null ? 1 : 0
-
-  cluster_name  = aws_eks_cluster.this.name
-  principal_arn = aws_iam_role.argocd_deploy[0].arn
-  type          = "STANDARD"
-}
-
-resource "aws_eks_access_policy_association" "argocd_deploy" {
-  count = var.management_account_id != null ? 1 : 0
-
-  cluster_name  = aws_eks_cluster.this.name
-  principal_arn = aws_iam_role.argocd_deploy[0].arn
-  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-
-  access_scope {
-    type = "cluster"
-  }
-
-  depends_on = [aws_eks_access_entry.argocd_deploy]
+# Lets STS trust tokens signed by this cluster, so pods can assume IAM roles (IRSA)
+resource "aws_iam_openid_connect_provider" "eks" {
+  url             = aws_eks_cluster.this.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.eks.certificates[0].sha1_fingerprint]
 }
 
 # ------------------------------------ Cluster Admin Access ------------------------------------
@@ -216,43 +208,49 @@ resource "aws_eks_access_policy_association" "cluster_admin" {
   depends_on = [aws_eks_access_entry.cluster_admin]
 }
 
-# ------------------------------------ Worker Nodes Access ------------------------------------
+# ------------------------------------ ArgoCD Cross-Account Access ------------------------------------
 
-resource "aws_iam_role" "eks_node" {
-  name = "${var.name}-eks-node-role"
+# Role to be used by ArgoCD in management account to perform cross-account deployment
+resource "aws_iam_role" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
+
+  name = "${var.name}-argocd-cross-account-deploy-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Action = "sts:AssumeRole"
+        Action = [
+          "sts:AssumeRole",
+        ]
         Effect = "Allow"
         Principal = {
           Service = "ec2.amazonaws.com"
+          AWS     = "arn:aws:iam::${var.management_account_id}:root"
         }
       }
     ]
   })
 }
 
-resource "aws_iam_role_policy_attachment" "eks_node" {
-  for_each = toset([
-    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
-    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
-    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-  ])
-  role       = aws_iam_role.eks_node.name
-  policy_arn = each.value
+# Allow the above cross-account deployment role to use K8S API 
+resource "aws_eks_access_entry" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_iam_role.argocd_deploy[0].arn
+  type          = "STANDARD"
 }
 
-# ------------------------------------ Cluster OIDC Provider ------------------------------------
+resource "aws_eks_access_policy_association" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
 
-data "tls_certificate" "eks" {
-  url = aws_eks_cluster.this.identity[0].oidc[0].issuer
-}
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_iam_role.argocd_deploy[0].arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
-# Lets STS trust tokens signed by this cluster, so pods can assume IAM roles (IRSA)
-resource "aws_iam_openid_connect_provider" "eks" {
-  url             = aws_eks_cluster.this.identity[0].oidc[0].issuer
-  client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = [data.tls_certificate.eks.certificates[0].sha1_fingerprint]
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.argocd_deploy]
 }
