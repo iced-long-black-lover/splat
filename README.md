@@ -7,6 +7,8 @@ or policies. It aims to take the pain out of application deployment in mid-to-la
 ## Contents
 
 - [Genesis](#genesis)
+- [Objectives](#objectives)
+- [How to achieve objectives](#how-to-achieve-objectives)
 - [Features](#features)
 - [How it works](#how-it-works)
   - [Factory and workload](#factory-and-workload)
@@ -32,6 +34,66 @@ apps ship so frequently that infra teams have become the bottleneck.
 So I propose that infra teams build and run a self-service platform instead. Such a platform
 abstracts away the infrastructure configuration, so app teams can focus on the stuff that
 truly matters.
+
+## Objectives
+
+1. **Self-Service Onboarding**
+
+   Onboarding a new project (repository) needs no changes to the platform. The platform
+   picks up any project that follows its conventions automatically.
+
+2. **Safe Collaboration**
+
+   Multiple teams can work on different projects in the same cluster without affecting
+   each other.
+
+3. **Native Trunk-Based Development (TBD) Support**
+
+   The platform is built around trunk-based development: every change merged to `main` is
+   built once, and that same build is promoted through DEV, QAS and PRD.
+
+4. **Production-Grade Prod Cluster**
+
+   The Kubernetes cluster in the prod account meets production-grade standards for high
+   availability, resilience, security and access control, observability, and disaster
+   recovery.
+
+5. **Easy Reconstruction**
+
+   The platform team can rebuild the whole platform from Infrastructure as Code (IaC),
+   with no manual steps.
+
+6. **Cost Efficiency**
+
+   The platform keeps running costs low, for example by paying for expensive resources
+   only while they are in use.
+
+## How to achieve objectives
+
+1. **Self-service onboarding.** App teams ship without filing infra tickets:
+   - A repo joins the platform by following one documented contract: a `Dockerfile` and a `deploy/` directory.
+   - Onboarding a new repo needs no change in the platform repository.
+   - App teams never handle AWS credentials, clusters or DNS directly.
+2. **Multiple teams share the same cluster safely:**
+   - Each application gets its own namespace in every environment.
+   - Every namespace has a resource quota and default limits, so no app can starve the others. Only the platform team can raise them.
+   - Namespaces are isolated by default (network, access and secrets). Only the platform team can open traffic between them.
+3. **Native support for trunk-based development (TBD):**
+   - Every pull request labelled `preview` gets its own live environment at a stable URL, running the image built from that PR, and removed when the PR closes.
+   - Every merge to `main` is built once and deployed to DEV automatically.
+   - The exact image tested in DEV, identified by digest, is promoted to PRD by a manual approval.
+4. **The production cluster is production grade:**
+   - Nodes and the Kubernetes API are private; only load balancers face the internet.
+   - It survives the loss of one availability zone.
+   - Workloads get least-privilege AWS access through IRSA; no human uses cluster-admin day to day.
+   - Critical resources are protected from accidental destroy.
+5. **Secure by default:**
+   - No long-lived AWS keys anywhere: CI and controllers authenticate through OIDC.
+   - Clusters run only images from the platform's ECR, as non-root, with resource limits.
+   - All public endpoints serve TLS with automatically renewed certificates.
+6. **Platform is easily reconstructed with IaC**
+   - Platform is 100% provisioned using IaC.
+7. **Platform is as cheap as possible**
 
 ## Features
 
