@@ -106,6 +106,51 @@ resource "aws_eks_access_policy_association" "argocd_deploy" {
   depends_on = [aws_eks_access_entry.argocd_deploy]
 }
 
+# ------------------------------------ Cluster Admin Access ------------------------------------
+
+data "aws_caller_identity" "current" {}
+
+# IAM role with admin access to the cluster
+resource "aws_iam_role" "cluster_admin" {
+  name = "${var.name}-cluster-admin-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+        # Only IAM users of this account, never roles or other accounts
+        Condition = {
+          ArnLike = {
+            "aws:PrincipalArn" = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/*"
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_eks_access_entry" "cluster_admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_iam_role.cluster_admin.arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "cluster_admin" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_iam_role.cluster_admin.arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.cluster_admin]
+}
+
 # ------------------------------------ IAM Resources ------------------------------------
 
 resource "aws_iam_role" "eks_node" {

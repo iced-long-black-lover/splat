@@ -37,3 +37,8 @@ output "argocd_deploy_role_arn" {
   description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster"
   value       = aws_iam_role.argocd_deploy.arn
 }
+
+output "cluster_admin_role_arn" {
+  description = "ARN of the role to assume for cluster admin access"
+  value       = aws_iam_role.cluster_admin.arn
+}

@@ -22,3 +22,8 @@ output "argocd_cross_account_deploy_role_arn" {
   description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster"
   value       = module.cluster.argocd_deploy_role_arn
 }
+
+output "cluster_admin_role_arn" {
+  description = "Role to assume for cluster admin access. The API is private, so use it from inside the VPC."
+  value       = module.cluster.cluster_admin_role_arn
+}
