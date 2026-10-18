@@ -12,7 +12,7 @@ locals {
     }
   }
 
-  cert_issuer_chart = "${path.module}/../../charts/cert-issuer"
+  cert_issuer_chart = "${path.module}/../../../gitops/charts/cert-issuer"
 
   subnet_ids       = module.foundation.private_subnet_ids
   cluster_role_arn = module.foundation.cluster_role_arn

@@ -8,8 +8,8 @@ locals {
     cert_manager = { namespace = "cert-manager", name = "cert-manager" }
   }
 
-  cert_issuer_chart         = "${path.module}/../../charts/cert-issuer"
-  preview_certificate_chart = "${path.module}/../../charts/preview-certificate"
+  cert_issuer_chart         = "${path.module}/../../../gitops/charts/cert-issuer"
+  preview_certificate_chart = "${path.module}/../../../gitops/charts/preview-certificate"
 }
 
 # ------------------------------------ Cross-Account DNS ------------------------------------

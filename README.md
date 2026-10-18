@@ -219,13 +219,13 @@ infra/
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
     preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
+  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
+gitops/
+  applications/           # what the ArgoCD root app syncs - the ApplicationSet that creates PR previews
   charts/
     cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
     preview-certificate/  # wildcard certificate ingress-nginx serves for every preview
     preview-ingress/      # one Ingress per preview, rendered by the pr-preview ApplicationSet
-  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
-gitops/
-  applications/           # ArgoCD ApplicationSet that creates PR previews
 app/                      # earlier sample app, superseded by the test-app repository
 docs/assets/              # architecture diagrams (draw.io)
 ```

@@ -72,7 +72,7 @@ spec:
         # Platform repo
         - repoURL: "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform"
           targetRevision: "main"
-          path: infra/charts/preview-ingress
+          path: gitops/charts/preview-ingress
           helm:
             # Defaults to the Application name, which exceeds Helm's 53-char
             # release name limit once the repo name is prefixed.

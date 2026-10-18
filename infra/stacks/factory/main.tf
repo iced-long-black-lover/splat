@@ -56,6 +56,7 @@ module "argocd" {
   oidc_issuer       = module.cluster.oidc_issuer
 
   gitops_repo_url     = local.project.github_url
+  gitops_path         = "gitops/applications" # Only Application manifests, the charts beside it are not raw manifests
   git_credentials_url = "https://github.com/iced-long-black-lover"
   git_username        = "iced-long-black-lover"
   git_pat             = var.git_pat
