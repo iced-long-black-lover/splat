@@ -14,7 +14,7 @@ module "foundation" {
 # ------------------------------------ Cluster ------------------------------------
 
 module "cluster" {
-  source = "../../../modules/eks-cluster"
+  source = "../../../modules/cluster"
 
   name                  = local.project.id
   cluster_role_arn      = module.foundation.cluster_role_arn

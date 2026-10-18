@@ -216,7 +216,7 @@ infra/
   modules/
     foundation/           # VPC, public and private subnets, NAT instances and cluster role
     bastion/              # SSM-only bastion for reaching a private cluster API
-    eks-cluster/          # cluster, node group, OIDC provider, ArgoCD deploy role and access entry
+    cluster/              # cluster, node group, OIDC provider, ArgoCD deploy role and access entry
     preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
   charts/
     root-app/             # ArgoCD app-of-apps that syncs gitops/
