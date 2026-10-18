@@ -1,4 +1,4 @@
-# ------------------------------------ K8s Resources ------------------------------------
+# ------------------------------------ EKS Cluster ------------------------------------
 
 resource "aws_eks_cluster" "this" {
   name = "${var.name}-default-cluster"
@@ -46,17 +46,76 @@ resource "aws_vpc_security_group_ingress_rule" "api_https" {
   cidr_ipv4         = var.vpc_cidr
 }
 
+# ------------------------------------ Worker Nodes ------------------------------------
+
+# Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed
+# from 17 to 110 pods
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "vpc-cni"
+
+  # The addon already exists on a new cluster, so adopt it rather than fail
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  configuration_values = jsonencode({
+    env = {
+      ENABLE_PREFIX_DELEGATION = "true"
+      WARM_PREFIX_TARGET       = "1" # Keep one spare prefix warm, not a whole ENI
+    }
+  })
+}
+
+# Set max pods
+resource "aws_launch_template" "node" {
+  name_prefix = "${var.name}-node-"
+
+  # Disk size moves here - a managed node group rejects disk_size once it has a
+  # launch template.
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      volume_size = var.disk_size
+      volume_type = "gp3"
+    }
+  }
+
+  user_data = base64encode(<<-EOT
+    MIME-Version: 1.0
+    Content-Type: multipart/mixed; boundary="//"
+
+    --//
+    Content-Type: application/node.eks.aws
+
+    apiVersion: node.eks.aws/v1alpha1
+    kind: NodeConfig
+    spec:
+      kubelet:
+        config:
+          maxPods: 110
+    --//--
+  EOT
+  )
+}
+
 resource "aws_eks_node_group" "this" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "${var.name}-default-node-group"
   node_role_arn   = aws_iam_role.eks_node.arn
-  depends_on      = [aws_iam_role_policy_attachment.eks_node] # Avoid race condition with role policy
   subnet_ids      = var.subnet_ids
+
+  # Avoid race condition with role policy, and let nodes join only once prefix delegation backs 110 pods
+  depends_on = [aws_iam_role_policy_attachment.eks_node, aws_eks_addon.vpc_cni]
 
   instance_types = var.instance_types
   capacity_type  = "ON_DEMAND"
   ami_type       = "AL2023_x86_64_STANDARD"
-  disk_size      = var.disk_size
+
+  launch_template {
+    id      = aws_launch_template.node.id
+    version = aws_launch_template.node.latest_version
+  }
 
   scaling_config {
     min_size     = var.node_count.min
@@ -69,6 +128,8 @@ resource "aws_eks_node_group" "this" {
 
 # Role to be used by ArgoCD in management account to perform cross-account deployment
 resource "aws_iam_role" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
+
   name = "${var.name}-argocd-cross-account-deploy-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -87,16 +148,20 @@ resource "aws_iam_role" "argocd_deploy" {
   })
 }
 
-# Lets ArgoCD in the factory use this cluster's API
+# Allow the above cross-account deployment role to use K8S API 
 resource "aws_eks_access_entry" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
+
   cluster_name  = aws_eks_cluster.this.name
-  principal_arn = aws_iam_role.argocd_deploy.arn
+  principal_arn = aws_iam_role.argocd_deploy[0].arn
   type          = "STANDARD"
 }
 
 resource "aws_eks_access_policy_association" "argocd_deploy" {
+  count = var.management_account_id != null ? 1 : 0
+
   cluster_name  = aws_eks_cluster.this.name
-  principal_arn = aws_iam_role.argocd_deploy.arn
+  principal_arn = aws_iam_role.argocd_deploy[0].arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
   access_scope {
@@ -151,7 +216,7 @@ resource "aws_eks_access_policy_association" "cluster_admin" {
   depends_on = [aws_eks_access_entry.cluster_admin]
 }
 
-# ------------------------------------ IAM Resources ------------------------------------
+# ------------------------------------ Worker Nodes Access ------------------------------------
 
 resource "aws_iam_role" "eks_node" {
   name = "${var.name}-eks-node-role"

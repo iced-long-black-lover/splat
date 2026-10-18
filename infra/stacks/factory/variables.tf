@@ -1,20 +1,17 @@
 locals {
   workload_envs = toset(["dev"]) // Add "prd" once stacks/workload/prd is applied
 
+  # Workload clusters ArgoCD deploys into. ArgoCD requires a unique cluster name, and the EKS
+  # cluster names are identical across workload accounts, so the environment names it.
   workload_clusters = {
-    for env, state in data.terraform_remote_state.workload : env => {
-      name     = state.outputs.cluster_name
-      endpoint = state.outputs.cluster_endpoint
-      ca_data  = state.outputs.cluster_ca_data
+    for env, state in data.terraform_remote_state.workload : "workload-cluster-${env}" => {
+      cluster_name    = state.outputs.cluster_name
+      endpoint        = state.outputs.cluster_endpoint
+      ca_data         = state.outputs.cluster_ca_data
+      deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
     }
   }
 
-  argocd_cross_account_deploy_role_arns = {
-    for env, state in data.terraform_remote_state.workload :
-    env => state.outputs.argocd_cross_account_deploy_role_arn
-  }
-
-  root_app_chart    = "${path.module}/../../charts/root-app"
   cert_issuer_chart = "${path.module}/../../charts/cert-issuer"
 
   subnet_ids       = module.foundation.private_subnet_ids

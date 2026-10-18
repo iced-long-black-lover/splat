@@ -34,8 +34,8 @@ output "cluster_version" {
 }
 
 output "argocd_deploy_role_arn" {
-  description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster"
-  value       = aws_iam_role.argocd_deploy.arn
+  description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster, null without management_account_id"
+  value       = one(aws_iam_role.argocd_deploy[*].arn)
 }
 
 output "cluster_admin_role_arn" {

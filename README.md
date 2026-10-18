@@ -216,7 +216,8 @@ infra/
   modules/
     foundation/           # VPC, public and private subnets, NAT instances and cluster role
     bastion/              # SSM-only bastion for reaching a private cluster API
-    cluster/              # cluster, node group, OIDC provider, ArgoCD deploy role and access entry
+    argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
+    cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
     preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
   charts/
     root-app/             # ArgoCD app-of-apps that syncs gitops/

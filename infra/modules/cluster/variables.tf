@@ -14,8 +14,9 @@ variable "subnet_ids" {
 }
 
 variable "management_account_id" {
-  description = "Factory account whose ArgoCD may assume the deploy role"
+  description = "Factory account whose ArgoCD may assume the deploy role. Leave null for a cluster ArgoCD does not deploy into."
   type        = string
+  default     = null
 }
 
 variable "instance_types" {
