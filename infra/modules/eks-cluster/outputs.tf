@@ -32,3 +32,8 @@ output "cluster_version" {
   description = "Kubernetes minor version of the cluster, e.g. 1.33"
   value       = aws_eks_cluster.this.version
 }
+
+output "argocd_deploy_role_arn" {
+  description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster"
+  value       = aws_iam_role.argocd_deploy.arn
+}

@@ -16,7 +16,7 @@ or policies. It aims to take the pain out of application deployment in mid-to-la
     - [What happens when you open a pull request](#what-happens-when-you-open-a-pull-request)
     - [Components](#components)
 - [Design choices](#design-choices)
-  - [Split the Terraform stacks by cost to minimize operational overhead](#split-the-terraform-stacks-by-cost-to-minimize-operational-overhead)
+  - [Split the Terraform stacks by owner to keep dependencies one-way](#split-the-terraform-stacks-by-owner-to-keep-dependencies-one-way)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
 
@@ -191,34 +191,32 @@ application controller use the cluster API.
 
 ## Design choices
 
-### Split the Terraform stacks by cost to minimize operational overhead
+### Split the Terraform stacks by owner to keep dependencies one-way
 
-| Stack        | Holds                                                                             | Lifecycle                       |
-| ------------ | --------------------------------------------------------------------------------- | ------------------------------- |
-| `persistent` | Cheap or free resources like VPC, subnets, IAM roles, ECR, the preview DNS zone   | long-lived, near-zero cost      |
-| `ephemeral`  | Hourly-based cost like EKS control plane, node groups, ArgoCD and cluster add-ons | destroyed and rebuilt on demand |
+| Stack            | Holds                                                                                 | Reads from          |
+| ---------------- | ------------------------------------------------------------------------------------- | ------------------- |
+| `shared`         | Resources both sides use: ECR, the GitHub Actions role, the preview DNS zone and role | nothing             |
+| `workload/<env>` | The environment's network and EKS cluster, plus previews in dev                       | `shared`            |
+| `factory`        | The factory's network, EKS cluster, ArgoCD and the registration of workload clusters  | `shared`, workloads |
 
-The two halves are joined through remote state outputs, so the expensive half can be torn
-down at the end of a session and rebuilt when needed against the same network and the
-same identities.
+Each environment and the factory is a single stack, so it is created and destroyed as one
+unit. The resources that both sides need live in `shared`, which keeps every dependency
+pointing one way. Without it, the factory would read the workload clusters while the
+workloads read the factory's DNS zone, and neither could be applied first.
 
 ## Repository layout
 
 ```
 infra/
   stacks/
-    factory/persistent    # VPC, EKS cluster role, shared ECR, GitHub Actions role,
-                          # preview DNS zone, cross-account DNS role
-    factory/ephemeral     # EKS cluster, node group, ArgoCD, root app, workload cluster registration
-    workload/dev/
-      persistent          # VPC, EKS cluster role, ArgoCD cross-account deploy role
-      ephemeral           # EKS cluster, plus the preview environment
-    workload/prd/
-      persistent          # same foundation as dev, plus private subnets and NAT for the nodes
-      ephemeral           # EKS cluster only - prod gets no previews
+    shared/               # ECR, GitHub Actions role, preview DNS zone, cross-account DNS role
+    factory/              # foundation, EKS cluster, ArgoCD, root app, workload cluster registration
+    workload/dev/         # foundation, EKS cluster with the ArgoCD deploy role, preview environment
+    workload/prd/         # foundation with its own CIDRs, private EKS cluster, bastion - no previews
   modules/
-    workload-foundation/  # network, cluster role and deploy role shared by every environment
-    eks-cluster/          # cluster, node group, OIDC provider, ArgoCD access entry
+    foundation/           # VPC, public and private subnets, NAT instances and cluster role
+    bastion/              # SSM-only bastion for reaching a private cluster API
+    eks-cluster/          # cluster, node group, OIDC provider, ArgoCD deploy role and access entry
     preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
   charts/
     root-app/             # ArgoCD app-of-apps that syncs gitops/
@@ -242,8 +240,8 @@ Requires Terraform 1.15+, the AWS CLI, and these AWS profiles:
 | `personal-dev`        | Dev workload                                           |
 | `personal-prd`        | Prod workload                                          |
 
-Each workload environment has its own stacks under `infra/stacks/workload/<env>/`, with
-its own state file. The stacks share their resources through `infra/modules/`, so dev and
+Each workload environment is one stack under `infra/stacks/workload/<env>/`, with its own
+state file. The stacks share their resources through `infra/modules/`, so dev and
 prod differ only where their configuration says so. Each stack also pins its AWS account,
 so a profile pointing at the wrong account fails before anything changes.
 
@@ -252,15 +250,16 @@ so a profile pointing at the wrong account fails before anything changes.
 The stacks read each other's outputs through remote state, so they must be applied in
 this order:
 
-1. `factory/persistent` and `workload/persistent` - in either order
-2. `workload/ephemeral` - reads the preview zone and DNS role from `factory/persistent`
-3. `factory/ephemeral` - reads the workload cluster endpoints and deploy roles to register
-   them with ArgoCD
+1. `shared` - reads nothing
+2. `workload/<env>` - reads the preview zone and DNS role from `shared`
+3. `factory` - reads the preview zone from `shared`, and the workload cluster endpoints and
+   deploy roles to register them with ArgoCD
+
+To tear everything down, destroy in reverse: `factory`, each `workload/<env>`, then `shared`.
 
 The factory registers only the environments listed in `workload_envs` in
-`infra/stacks/factory/ephemeral/variables.tf`, which starts as `dev`. To add prod, apply
-its stacks with `ssdp -e prd workload apply`, add `"prd"` to that list, then apply
-`factory/ephemeral` again.
+`infra/stacks/factory/variables.tf`, which starts as `dev`. To add prod, apply its stack
+with `ssdp -e prd workload apply`, add `"prd"` to that list, then apply `factory` again.
 
 ### Install ssdp
 
@@ -281,7 +280,7 @@ echo "alias ssdp=\"$PWD/infra/ssdp.sh\"" >> ~/.zshrc
 Then build everything in the order above with one command:
 
 ```bash
-ssdp bootstrap          # init and apply all four stacks; prompts for git_pat
+ssdp bootstrap          # init and apply shared, workload and factory; prompts for git_pat
 ```
 
 `git_pat` is a GitHub token ArgoCD uses to read repositories and pull requests.
@@ -294,9 +293,7 @@ ssdp bootstrap          # init and apply all four stacks; prompts for git_pat
 ssdp [-e <env>] <target> <terraform command> [terraform args...]
 ```
 
-- **Targets:** `factory` and `workload` cover both layers, persistent then ephemeral.
-  `factory/persistent`, `factory/ephemeral`, `workload/persistent` and
-  `workload/ephemeral` cover one stack.
+- **Targets:** `shared`, `factory` and `workload`, one stack each.
 - **Commands:** any Terraform command (`init`, `plan`, `show`, `apply`, `output`,
   `destroy`, ...). `diff` is an alias for `plan`. Everything after the command is passed
   to Terraform unchanged.
@@ -305,20 +302,17 @@ ssdp [-e <env>] <target> <terraform command> [terraform args...]
 
 ```bash
 ssdp factory plan
-ssdp workload/ephemeral apply -auto-approve
-ssdp -e prd workload/persistent show
-ssdp factory/ephemeral output -raw kubeconfig_command   # point kubectl at the factory
+ssdp workload apply -auto-approve
+ssdp -e prd workload show
+ssdp factory output -raw kubeconfig_command   # point kubectl at the factory
 ```
 
-To save cost, destroy the ephemeral stacks and keep the persistent ones:
+To save cost, destroy the factory and workload stacks and keep `shared`:
 
 ```bash
-ssdp factory/ephemeral destroy
-ssdp workload/ephemeral destroy
+ssdp factory destroy
+ssdp workload destroy
 ```
-
-Destroying a two-layer target (`ssdp factory destroy`) tears down the ephemeral layer
-first.
 
 ### Known gaps
 

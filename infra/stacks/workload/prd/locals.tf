@@ -2,6 +2,7 @@ locals {
   env        = "prd"
   account_id = "501430758217"
   profile    = "personal-prd"
+  region     = "ap-southeast-2"
 
   management_account_id = "418272797740"
 
@@ -24,7 +25,7 @@ locals {
 
   tags = {
     "ManagedBy" = "Terraform",
-    "Stack"     = "workload/prd/persistent",
+    "Stack"     = "workload/prd",
     "Repo"      = "."
   }
 }

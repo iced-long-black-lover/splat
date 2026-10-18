@@ -13,8 +13,8 @@ variable "subnet_ids" {
   type        = list(string)
 }
 
-variable "argocd_deploy_role_arn" {
-  description = "Role ArgoCD assumes to deploy into this cluster"
+variable "management_account_id" {
+  description = "Factory account whose ArgoCD may assume the deploy role"
   type        = string
 }
 

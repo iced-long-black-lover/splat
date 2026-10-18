@@ -2,7 +2,7 @@ locals {
   workload_envs = toset(["dev"]) // Add "prd" once stacks/workload/prd is applied
 
   workload_clusters = {
-    for env, state in data.terraform_remote_state.workload_ephemeral : env => {
+    for env, state in data.terraform_remote_state.workload : env => {
       name     = state.outputs.cluster_name
       endpoint = state.outputs.cluster_endpoint
       ca_data  = state.outputs.cluster_ca_data
@@ -10,25 +10,30 @@ locals {
   }
 
   argocd_cross_account_deploy_role_arns = {
-    for env, state in data.terraform_remote_state.workload_persistent :
+    for env, state in data.terraform_remote_state.workload :
     env => state.outputs.argocd_cross_account_deploy_role_arn
   }
 
-  root_app_chart    = "${path.module}/../../../charts/root-app"
-  cert_issuer_chart = "${path.module}/../../../charts/cert-issuer"
+  root_app_chart    = "${path.module}/../../charts/root-app"
+  cert_issuer_chart = "${path.module}/../../charts/cert-issuer"
 
+  subnet_ids       = module.foundation.private_subnet_ids
+  cluster_role_arn = module.foundation.cluster_role_arn
 
-  vpc_id           = data.terraform_remote_state.persistent.outputs.vpc_id
-  subnet_ids       = data.terraform_remote_state.persistent.outputs.subnet_ids
-  cluster_role_arn = data.terraform_remote_state.persistent.outputs.cluster_role_arn
   project = {
     id         = "ssdp-factory"
     github_url = "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform"
   }
 
+  tags = {
+    "ManagedBy" = "Terraform",
+    "Stack"     = "factory",
+    "Repo"      = "."
+  }
+
   hostedZoneID = "Z00976962HIKMBIBL8734"
 
-  previewHostedZoneID = data.terraform_remote_state.persistent.outputs.preview_hosted_zone_id
+  previewHostedZoneID = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
 }
 
 variable "git_pat" {

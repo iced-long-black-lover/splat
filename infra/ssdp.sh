@@ -25,8 +25,8 @@ VALID_ENVS=("dev" "prd")
 env="${SSDP_ENV:-dev}"
 
 # Dependency order - each stack reads remote state from the ones before it.
-# Workload entries are resolved to stacks/workload/<env>/... by resolve_stacks.
-BOOTSTRAP_ORDER=("factory/persistent" "workload/persistent" "workload/ephemeral" "factory/ephemeral")
+# The workload entry is resolved to stacks/workload/<env> by resolve_stack.
+BOOTSTRAP_ORDER=("shared" "workload" "factory")
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -37,21 +37,18 @@ Usage: ssdp [-e <env>] <target> <command> [terraform args...]
        ssdp [-e <env>] bootstrap [terraform apply args...]
 
 Targets:
-  factory               factory/persistent, then factory/ephemeral
-  factory/persistent
-  factory/ephemeral
-  workload              workload/persistent, then workload/ephemeral
-  workload/persistent   stacks/workload/<env>/persistent
-  workload/ephemeral    stacks/workload/<env>/ephemeral
+  shared                stacks/shared - ECR, GitHub Actions role, preview DNS zone
+  factory               stacks/factory - network, factory cluster and ArgoCD
+  workload              stacks/workload/<env> - network and workload cluster
 
 Commands:
   Any terraform command - init, plan, show, apply, output, destroy, ...
   diff is an alias for plan. Extra arguments go to terraform unchanged.
-  On a target with both layers, destroy runs the ephemeral layer first.
 
 Bootstrap:
   Runs init and apply on every stack in dependency order:
-  factory/persistent, workload/persistent, workload/ephemeral, factory/ephemeral
+  shared, workload, factory
+  To tear down, destroy in reverse: factory, workload, then shared.
 
 Options:
   -e, --env <env>   workload environment - selects stacks/workload/<env>/
@@ -59,20 +56,19 @@ Options:
 
 Examples:
   ssdp factory plan
-  ssdp -e dev workload/ephemeral apply -auto-approve
-  ssdp factory/ephemeral output -raw kubeconfig_command
+  ssdp -e dev workload apply -auto-approve
+  ssdp factory output -raw kubeconfig_command
   ssdp bootstrap -auto-approve
 USAGE
 }
 
-# Sets `stacks` to the stack directories a target covers, in apply order.
-# Workload targets resolve to the selected environment's directory.
-resolve_stacks() {
+# Sets `stack` to the stack directory a target means. It sets a variable rather than
+# printing, so die exits the script instead of a subshell.
+# The workload target resolves to the selected environment's directory.
+resolve_stack() {
   case "$1" in
-    factory) stacks=("factory/persistent" "factory/ephemeral") ;;
-    factory/persistent | factory/ephemeral) stacks=("$1") ;;
-    workload) stacks=("workload/${env}/persistent" "workload/${env}/ephemeral") ;;
-    workload/persistent | workload/ephemeral) stacks=("workload/${env}/${1#workload/}") ;;
+    shared | factory) stack=$1 ;;
+    workload) stack="workload/${env}" ;;
     *) die "unknown target '$1' (run ssdp help)" ;;
   esac
 }
@@ -92,13 +88,12 @@ bootstrap() {
   log "bootstrap: start [env ${env}]"
   local target stack
   for target in "${BOOTSTRAP_ORDER[@]}"; do
-    resolve_stacks "$target"
-    stack=${stacks[0]}
+    resolve_stack "$target"
     run_stack "$stack" init
     run_stack "$stack" apply "$@"
   done
   log "bootstrap: done - point kubectl at the factory cluster with:"
-  terraform -chdir="${STACKS_DIR}/factory/ephemeral" output -raw kubeconfig_command
+  terraform -chdir="${STACKS_DIR}/factory" output -raw kubeconfig_command
   echo
 }
 
@@ -134,13 +129,5 @@ command=$1
 shift
 [[ "$command" == "diff" ]] && command="plan"
 
-resolve_stacks "$target"
-
-# Tear down in reverse - the ephemeral layer reads the persistent layer's state.
-if [[ "$command" == "destroy" && ${#stacks[@]} -gt 1 ]]; then
-  stacks=("${stacks[1]}" "${stacks[0]}")
-fi
-
-for stack in "${stacks[@]}"; do
-  run_stack "$stack" "$command" "$@"
-done
+resolve_stack "$target"
+run_stack "$stack" "$command" "$@"

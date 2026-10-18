@@ -17,3 +17,8 @@ output "bastion_connect_command" {
   description = "Opens a shell on the bastion, the only way to reach the private cluster API"
   value       = module.bastion.connect_command
 }
+
+output "argocd_cross_account_deploy_role_arn" {
+  description = "ARN of the role ArgoCD in the factory assumes to deploy into this cluster"
+  value       = module.cluster.argocd_deploy_role_arn
+}

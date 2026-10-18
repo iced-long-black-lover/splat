@@ -4,18 +4,15 @@ locals {
     prd = "501430758217"
   }
 
-  platform_subnets = {
-    "ap-southeast-2a" = "10.0.0.0/24"
-    "ap-southeast-2b" = "10.0.1.0/24"
-  }
-
+  # Shared resources live in the factory account. Keeping the factory prefix keeps
+  # the ECR repository name that app repos store in their CI variables.
   project = {
     id = "ssdp-factory"
   }
 
   tags = {
     "ManagedBy" = "Terraform",
-    "Stack"     = "factory/persistent",
+    "Stack"     = "shared",
     "Repo"      = "."
   }
 }

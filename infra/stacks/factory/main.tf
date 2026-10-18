@@ -1,11 +1,11 @@
 # ------------------------------------ Data Sources ------------------------------------ 
 
-data "terraform_remote_state" "persistent" {
+data "terraform_remote_state" "shared" {
   backend = "s3"
 
   config = {
     bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "factory/persistent/terraform.tfstate"
+    key     = "shared/terraform.tfstate"
     region  = "ap-southeast-2"
     profile = "personal-management"
   }
@@ -14,30 +14,26 @@ data "terraform_remote_state" "persistent" {
 data "aws_caller_identity" "current" {}
 
 # Each workload environment is its own stack under stacks/workload/<env>/
-data "terraform_remote_state" "workload_ephemeral" {
+data "terraform_remote_state" "workload" {
   for_each = local.workload_envs
 
   backend = "s3"
 
   config = {
     bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "workload/${each.key}/ephemeral/terraform.tfstate"
+    key     = "workload/${each.key}/terraform.tfstate"
     region  = "ap-southeast-2"
     profile = "personal-management"
   }
 }
 
-data "terraform_remote_state" "workload_persistent" {
-  for_each = local.workload_envs
+# ------------------------------------ Foundation ------------------------------------
 
-  backend = "s3"
+module "foundation" {
+  source = "../../modules/foundation"
 
-  config = {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "workload/${each.key}/persistent/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
-  }
+  name = local.project.id
+  tags = local.tags
 }
 
 # ------------------------------------ EKS Cluster ------------------------------------ 

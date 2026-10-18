@@ -58,7 +58,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Elastic IPs for NAT gateways 
+# Elastic IPs for the NAT instances, so egress keeps a stable public IP when an instance is replaced
 resource "aws_eip" "nat" {
   for_each = var.vpc_private_subnets_cidr_map
   domain   = "vpc"
@@ -68,30 +68,32 @@ resource "aws_eip" "nat" {
   tags = merge(var.tags, { Name = "${var.name}-nat-${each.key}" })
 }
 
-# Allows nodes in private subnets to access the Internet 
-# TODO: We can use a cheap instance here to cut the cost 
-resource "aws_nat_gateway" "this" {
-  for_each = var.vpc_private_subnets_cidr_map
-
-  allocation_id = aws_eip.nat[each.key].id
-  subnet_id     = aws_subnet.public[each.key].id
-  depends_on    = [aws_internet_gateway.this]
-
-  tags = merge(var.tags, { Name = "${var.name}-nat-${each.key}" })
-}
-
-# Configure the NAT gateway to proxy private subnet traffic to the Internet 
 resource "aws_route_table" "private" {
   for_each = var.vpc_private_subnets_cidr_map
 
   vpc_id = aws_vpc.this.id
 
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[each.key].id
+  tags = merge(var.tags, { Name = "${var.name}-private-${each.key}" })
+}
+
+# Use this, NAT gateway is too expensive 
+module "fck_nat" {
+  for_each = var.vpc_private_subnets_cidr_map
+  source   = "RaJiska/fck-nat/aws"
+  version  = "~> 1.6.1"
+
+  name      = "${var.name}-nat-${each.key}"
+  vpc_id    = aws_vpc.this.id
+  subnet_id = aws_subnet.public[each.key].id
+
+  eip_allocation_ids = [aws_eip.nat[each.key].allocation_id]
+
+  update_route_tables = true
+  route_tables_ids = {
+    private = aws_route_table.private[each.key].id
   }
 
-  tags = merge(var.tags, { Name = "${var.name}-private-${each.key}" })
+  tags = var.tags
 }
 
 resource "aws_route_table_association" "private" {

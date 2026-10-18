@@ -65,16 +65,38 @@ resource "aws_eks_node_group" "this" {
   }
 }
 
+# ------------------------------------ ArgoCD Cross-Account Access ------------------------------------
+
+# Role to be used by ArgoCD in management account to perform cross-account deployment
+resource "aws_iam_role" "argocd_deploy" {
+  name = "${var.name}-argocd-cross-account-deploy-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "sts:AssumeRole",
+        ]
+        Effect = "Allow"
+        Principal = {
+          Service = "ec2.amazonaws.com"
+          AWS     = "arn:aws:iam::${var.management_account_id}:root"
+        }
+      }
+    ]
+  })
+}
+
 # Lets ArgoCD in the factory use this cluster's API
 resource "aws_eks_access_entry" "argocd_deploy" {
   cluster_name  = aws_eks_cluster.this.name
-  principal_arn = var.argocd_deploy_role_arn
+  principal_arn = aws_iam_role.argocd_deploy.arn
   type          = "STANDARD"
 }
 
 resource "aws_eks_access_policy_association" "argocd_deploy" {
   cluster_name  = aws_eks_cluster.this.name
-  principal_arn = var.argocd_deploy_role_arn
+  principal_arn = aws_iam_role.argocd_deploy.arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
   access_scope {

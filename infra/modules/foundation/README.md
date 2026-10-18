@@ -22,9 +22,9 @@ Private subnets are used to place private nodes in. These nodes are then used to
 
 An internet gateway is needed to make a "public" subnet public.
 
-## NAT Gateway & Elastic IP address
+## NAT Instance & Elastic IP address
 
-A NAT gateway and an associated elastic IP address are needed in each public subnet to route traffic from the corresponding private subnets to the Internet.
+A NAT instance and an associated elastic IP address are needed in each public subnet to route traffic from the corresponding private subnets to the Internet.
 
 ## Route Tables
 
