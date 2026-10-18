@@ -1,6 +1,5 @@
 locals {
-  namespace      = "argocd"
-  root_app_chart = "${path.module}/../../charts/root-app"
+  namespace = "argocd"
 }
 
 # ------------------------------------ ArgoCD ------------------------------------
@@ -36,22 +35,43 @@ resource "helm_release" "argocd" {
   })]
 }
 
-resource "helm_release" "argocd_root_app" {
-  name      = "argocd-root-app"
-  chart     = local.root_app_chart
-  namespace = local.namespace
-
-  set = [{
-    name  = "chartChecksum"
-    value = sha1(join("", [for f in fileset(local.root_app_chart, "**") : filesha1("${local.root_app_chart}/${f}")]))
-  }]
+# App-of-apps root, the single Application that syncs everything under the GitOps path
+resource "helm_release" "argocd_apps" {
+  name       = "argocd-apps"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-apps"
+  namespace  = local.namespace
 
   values = [yamlencode({
-    repoURL        = var.gitops_repo_url
-    targetRevision = var.gitops_revision
-    path           = var.gitops_path
+    applications = {
+      platform = {
+        namespace = local.namespace
+        project   = "default" # Restrict to logical grouped project if needed
+
+        source = {
+          repoURL        = var.gitops_repo_url
+          targetRevision = var.gitops_revision
+          path           = var.gitops_path
+          directory      = { recurse = true } # Recursively syncs
+        }
+
+        destination = {
+          server    = "https://kubernetes.default.svc"
+          namespace = local.namespace
+        }
+
+        syncPolicy = {
+          automated = {
+            prune    = true # Delete objects that disappear from the manifests
+            selfHeal = true # Revert manual edits made directly in the cluster
+          }
+          syncOptions = ["CreateNamespace=true"]
+        }
+      }
+    }
   })]
 
+  # The Application CRD comes with ArgoCD
   depends_on = [helm_release.argocd]
 }
 

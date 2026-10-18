@@ -220,7 +220,6 @@ infra/
     cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
     preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
   charts/
-    root-app/             # ArgoCD app-of-apps that syncs gitops/
     cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
     preview-certificate/  # wildcard certificate ingress-nginx serves for every preview
     preview-ingress/      # one Ingress per preview, rendered by the pr-preview ApplicationSet
