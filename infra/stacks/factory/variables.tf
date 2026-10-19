@@ -9,10 +9,17 @@ locals {
       endpoint        = state.outputs.cluster_endpoint
       ca_data         = state.outputs.cluster_ca_data
       deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
+
+      # Clusters that serve previews get the preview add-ons from gitops/applications/addons,
+      # which select on this label and template their Helm values from these annotations
+      labels = try(state.outputs.preview_addons, null) == null ? {} : {
+        "ssdp.io/preview-addons" = "enabled"
+      }
+      annotations = try(state.outputs.preview_addons, null) == null ? {} : {
+        for key, value in state.outputs.preview_addons : "preview.ssdp.io/${replace(key, "_", "-")}" => value
+      }
     }
   }
-
-  cert_issuer_chart = "${path.module}/../../../gitops/charts/cert-issuer"
 
   subnet_ids       = module.foundation.private_subnet_ids
   cluster_role_arn = module.foundation.cluster_role_arn
@@ -27,10 +34,6 @@ locals {
     "Stack"     = "factory",
     "Repo"      = "."
   }
-
-  hostedZoneID = "Z00976962HIKMBIBL8734"
-
-  previewHostedZoneID = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
 }
 
 variable "git_pat" {

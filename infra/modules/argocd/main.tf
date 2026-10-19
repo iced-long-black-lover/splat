@@ -177,11 +177,12 @@ resource "kubernetes_secret_v1" "managed_cluster" {
   for_each = var.managed_clusters
 
   metadata {
-    name      = each.key
-    namespace = local.namespace
-    labels = {
+    name        = each.key
+    namespace   = local.namespace
+    annotations = each.value.annotations
+    labels = merge(each.value.labels, {
       "argocd.argoproj.io/secret-type" = "cluster"
-    }
+    })
   }
 
   data = {

@@ -47,12 +47,17 @@ variable "git_pat" {
 }
 
 variable "managed_clusters" {
-  description = "Other clusters ArgoCD deploys into, keyed by the name ArgoCD shows. Each needs a role ArgoCD can assume."
+  description = <<-EOT
+    Other clusters ArgoCD deploys into, keyed by the name ArgoCD shows. Each needs a role ArgoCD can assume.
+    Labels and annotations go on the cluster's registration, where ApplicationSets select and template from them.
+  EOT
   type = map(object({
     cluster_name    = string
     endpoint        = string
     ca_data         = string
     deploy_role_arn = string
+    labels          = optional(map(string), {})
+    annotations     = optional(map(string), {})
   }))
   default = {}
 }

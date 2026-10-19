@@ -1,0 +1,54 @@
+# cert-manager, which gets the wildcard preview certificate from Let's Encrypt over DNS-01
+
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-cert-manager
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            ssdp.io/preview-addons: enabled
+
+  template:
+    metadata:
+      name: "{{.name}}-cert-manager"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+
+      source:
+        repoURL: https://charts.jetstack.io
+        chart: cert-manager
+        targetRevision: v1.21.2
+        helm:
+          releaseName: cert-manager
+          valuesObject:
+            # Certificate, Issuer and ClusterIssuer are CRDs, we need these
+            crds:
+              enabled: true
+            startupapicheck:
+              enabled: false
+            serviceAccount:
+              # Must match the IRSA trust policy Terraform writes for this role
+              name: cert-manager
+              annotations:
+                eks.amazonaws.com/role-arn: '{{ index .metadata.annotations "preview.ssdp.io/cert-manager-role-arn" }}'
+
+      destination:
+        server: "{{.server}}"
+        namespace: cert-manager
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true # The CRDs are too large for client-side apply annotations

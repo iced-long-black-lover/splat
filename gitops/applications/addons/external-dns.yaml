@@ -1,0 +1,74 @@
+# ExternalDNS writing preview records into the preview zone of the factory account
+
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-external-dns
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            ssdp.io/preview-addons: enabled
+
+  template:
+    metadata:
+      name: "{{.name}}-external-dns"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+
+      source:
+        repoURL: https://kubernetes-sigs.github.io/external-dns/
+        chart: external-dns
+        targetRevision: 1.23.0
+        helm:
+          releaseName: external-dns
+          valuesObject:
+            provider:
+              name: aws
+            domainFilters:
+              - '{{ index .metadata.annotations "preview.ssdp.io/domain" }}'
+
+            # sync lets records be deleted when a PR closes. Safe only because the zone
+            # contains nothing but preview hostnames.
+            policy: sync
+            registry: txt
+            # Must differ from every other external-dns writing to this zone
+            txtOwnerId: '{{ index .metadata.annotations "preview.ssdp.io/txt-owner-id" }}'
+
+            # The zone is in the factory account. IRSA identifies this pod here, then the
+            # flag assumes the role that may write there.
+            extraArgs:
+              - '--aws-assume-role={{ index .metadata.annotations "preview.ssdp.io/dns-role-arn" }}'
+              - --aws-zone-type=public
+
+            env:
+              - name: AWS_DEFAULT_REGION
+                value: '{{ index .metadata.annotations "preview.ssdp.io/region" }}'
+
+            sources:
+              - service
+              - ingress
+
+            serviceAccount:
+              # Must match the IRSA trust policy Terraform writes for this role
+              name: external-dns
+              annotations:
+                eks.amazonaws.com/role-arn: '{{ index .metadata.annotations "preview.ssdp.io/external-dns-role-arn" }}'
+
+      destination:
+        server: "{{.server}}"
+        namespace: external-dns
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

@@ -22,3 +22,21 @@ output "kubeconfig_command" {
   description = "Points kubectl at this cluster as the cluster admin role"
   value       = "aws eks update-kubeconfig --region ${local.region} --name ${module.cluster.cluster_name} --role-arn ${module.cluster.cluster_admin_role_arn} --profile ${local.profile}"
 }
+
+# Read by the factory, which hands these to ArgoCD on this cluster's registration so the
+# preview add-ons in gitops/applications/addons can template their Helm values from them
+output "preview_addons" {
+  description = "Settings the preview add-ons need on this cluster"
+  value = {
+    domain                = "preview.tkpham.com"
+    region                = local.region
+    hosted_zone_id        = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
+    dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
+    external_dns_role_arn = module.preview.external_dns_role_arn
+    cert_manager_role_arn = module.preview.cert_manager_role_arn
+
+    # Must differ from every other external-dns writing to the preview zone, or two
+    # instances will treat each other's records as unowned
+    txt_owner_id = "ssdp-workload-${local.env}"
+  }
+}

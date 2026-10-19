@@ -40,16 +40,8 @@ module "cluster" {
 module "preview" {
   source = "../../../modules/preview-environment"
 
-  name              = local.project.id
-  region            = local.region
-  oidc_provider_arn = module.cluster.oidc_provider_arn
-  oidc_issuer       = module.cluster.oidc_issuer
-
-  preview_domain         = "preview.tkpham.com"
-  preview_hosted_zone_id = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
-  preview_dns_role_arn   = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
-  txt_owner_id           = "ssdp-workload-${local.env}"
-
-  # The Helm releases need running nodes
-  depends_on = [module.cluster]
+  name                 = local.project.id
+  oidc_provider_arn    = module.cluster.oidc_provider_arn
+  oidc_issuer          = module.cluster.oidc_issuer
+  preview_dns_role_arn = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
 }

@@ -1,0 +1,53 @@
+# Let's Encrypt ClusterIssuer solving DNS-01 in the preview zone of the factory account
+
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-cert-issuer
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            ssdp.io/preview-addons: enabled
+
+  template:
+    metadata:
+      name: "{{.name}}-cert-issuer"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+
+      source:
+        repoURL: https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform
+        targetRevision: main
+        path: gitops/charts/cert-issuer
+        helm:
+          releaseName: cert-issuer
+          valuesObject:
+            hostedZoneID: '{{ index .metadata.annotations "preview.ssdp.io/hosted-zone-id" }}'
+            # Zone lives in the factory account, assumed on top of cert-manager's IRSA identity
+            role: '{{ index .metadata.annotations "preview.ssdp.io/dns-role-arn" }}'
+
+      destination:
+        server: "{{.server}}"
+        namespace: cert-manager
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          # ClusterIssuer is a cert-manager CRD, which may not exist yet on the first sync
+          - SkipDryRunOnMissingResource=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m

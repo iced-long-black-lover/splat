@@ -196,8 +196,8 @@ application controller use the cluster API.
 | Stack            | Holds                                                                                 | Reads from          |
 | ---------------- | ------------------------------------------------------------------------------------- | ------------------- |
 | `shared`         | Resources both sides use: ECR, the GitHub Actions role, the preview DNS zone and role | nothing             |
-| `workload/<env>` | The environment's network and EKS cluster, plus previews in dev                       | `shared`            |
-| `factory`        | The factory's network, EKS cluster, ArgoCD and the registration of workload clusters  | `shared`, workloads |
+| `workload/<env>` | The environment's network and EKS cluster, plus the preview add-on roles in dev       | `shared`            |
+| `factory`        | The factory's network, EKS cluster, ArgoCD and the registration of workload clusters  | workloads           |
 
 Each environment and the factory is a single stack, so it is created and destroyed as one
 unit. The resources that both sides need live in `shared`, which keeps every dependency
@@ -211,17 +211,19 @@ infra/
   stacks/
     shared/               # ECR, GitHub Actions role, preview DNS zone, cross-account DNS role
     factory/              # foundation, EKS cluster, ArgoCD, root app, workload cluster registration
-    workload/dev/         # foundation, EKS cluster with the ArgoCD deploy role, preview environment
+    workload/dev/         # foundation, EKS cluster with the ArgoCD deploy role, preview add-on roles
     workload/prd/         # foundation with its own CIDRs, private EKS cluster, bastion - no previews
   modules/
     foundation/           # VPC, public and private subnets, NAT instances and cluster role
     bastion/              # SSM-only bastion for reaching a private cluster API
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
-    preview-environment/  # ingress-nginx, cert-manager, wildcard certificate, external-dns
+    preview-environment/  # IRSA roles for the preview add-ons, which ArgoCD installs from gitops/
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 gitops/
   applications/           # what the ArgoCD root app syncs - the ApplicationSet that creates PR previews
+    addons/               # ingress-nginx, cert-manager, cert issuer, wildcard certificate, external-dns
+                          # on every cluster the factory labels for previews
   charts/
     cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
     preview-certificate/  # wildcard certificate ingress-nginx serves for every preview
@@ -252,8 +254,8 @@ this order:
 
 1. `shared` - reads nothing
 2. `workload/<env>` - reads the preview zone and DNS role from `shared`
-3. `factory` - reads the preview zone from `shared`, and the workload cluster endpoints and
-   deploy roles to register them with ArgoCD
+3. `factory` - reads the workload cluster endpoints, deploy roles and preview add-on settings
+   to register them with ArgoCD
 
 To tear everything down, destroy in reverse: `factory`, each `workload/<env>`, then `shared`.
 
