@@ -1,5 +1,0 @@
-host: ""
-serviceName: ""
-servicePort: ""
-name: "ingress"
-tlsSecret: ""

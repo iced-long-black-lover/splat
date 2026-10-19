@@ -44,7 +44,7 @@ module "argocd" {
   oidc_provider_arn = module.cluster.oidc_provider_arn
   oidc_issuer       = module.cluster.oidc_issuer
 
-  gitops_repo_url     = local.project.github_url
+  gitops_repo_url     = local.project.gitops_repo_url
   git_credentials_url = "https://github.com/iced-long-black-lover"
   git_username        = "iced-long-black-lover"
   git_pat             = var.git_pat

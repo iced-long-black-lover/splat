@@ -176,7 +176,7 @@ shows the components in the order that they do their tasks.
 | Application controller  | Factory cluster        | The controller reads the Application. Then the controller applies the manifests to the workload cluster.                          |
 | Cross-account role      | Workload account       | The role lets the controller use the API of the workload cluster.                                                                 |
 | `deploy/` directory     | Application repository | The directory holds the manifests of the application.                                                                             |
-| `preview-ingress` chart | Platform repository    | The chart makes one Ingress for each pull request.                                                                                |
+| `preview-ingress` chart | GitOps repository      | The chart makes one Ingress for each pull request.                                                                                |
 | ingress-nginx           | Workload cluster       | The controller reads the Ingress. Then the controller sends the traffic to the application.                                       |
 | Load balancer           | Workload account       | The load balancer receives the traffic from the internet. ingress-nginx writes the address of the load balancer into the Ingress. |
 | external-dns            | Workload cluster       | external-dns reads the address from the Ingress. Then external-dns writes a DNS record.                                           |
@@ -218,19 +218,18 @@ infra/
     bastion/              # SSM-only bastion for reaching a private cluster API
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
-    dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from gitops/
+    dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from the GitOps repo
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
-gitops/
-  addons/                 # ingress-nginx, cert-manager, cert issuer, wildcard certificate, external-dns
-                          # on every cluster the factory labels for previews
-  applications/           # the ApplicationSet that creates PR previews
-  charts/
-    cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
-    preview-certificate/  # wildcard certificate ingress-nginx serves for every preview
-    preview-ingress/      # one Ingress per preview, rendered by the pr-preview ApplicationSet
-app/                      # earlier sample app, superseded by the test-app repository
 docs/assets/              # architecture diagrams (draw.io)
 ```
+
+The platform spans three repositories, one per responsibility:
+
+| Repository                                                                                                 | Holds                                                                       |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Self-Service-AWS-Developer-Platform (this one)                                                             | Terraform that builds the platform's AWS resources and installs ArgoCD      |
+| [Self-Service-AWS-Developer-Platform-Git-Ops](https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform-Git-Ops) | Desired state of the clusters: add-ons, the PR preview ApplicationSet, charts |
+| [self-service-aws-developer-platform-test-app](https://github.com/iced-long-black-lover/self-service-aws-developer-platform-test-app) | An app that joins the platform through the `Dockerfile` and `deploy/` contract |
 
 ## Getting started
 

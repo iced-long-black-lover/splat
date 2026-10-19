@@ -1,5 +1,0 @@
-name: "letsencrypt-prod"
-server: "https://acme-v02.api.letsencrypt.org/directory"
-hostedZoneID: ""
-# Factory role to be assumed by workload account pods to interact with factory hosted zone.
-role: ""

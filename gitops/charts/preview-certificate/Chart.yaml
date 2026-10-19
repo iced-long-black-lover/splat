@@ -1,5 +1,0 @@
-apiVersion: v2
-name: preview-certificate
-description: Wildcard certificate for preview hostnames, served by ingress-nginx as its default
-type: application
-version: 0.1.0

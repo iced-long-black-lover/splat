@@ -27,7 +27,7 @@ variable "gitops_revision" {
 variable "gitops_path" {
   description = "Directory in the repository holding the ArgoCD applications"
   type        = string
-  default     = "gitops"
+  default     = "."
 }
 
 variable "git_credentials_url" {

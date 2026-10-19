@@ -10,7 +10,7 @@ locals {
       ca_data         = state.outputs.cluster_ca_data
       deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
 
-      # Clusters that serve previews get the preview add-ons from gitops/addons,
+      # Clusters that serve previews get the preview add-ons from the GitOps repo's addons/,
       # which select on this label and template their Helm values from these annotations
       labels = try(state.outputs.preview_addons, null) == null ? {} : {
         "ssdp.io/preview-addons" = "enabled"
@@ -25,8 +25,8 @@ locals {
   cluster_role_arn = module.foundation.cluster_role_arn
 
   project = {
-    id         = "ssdp-factory"
-    github_url = "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform"
+    id              = "ssdp-factory"
+    gitops_repo_url = "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform-Git-Ops"
   }
 
   tags = {

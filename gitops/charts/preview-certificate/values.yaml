@@ -1,5 +1,0 @@
-name: "preview-wildcard"
-secretName: "preview-wildcard-tls"
-dnsNames:
-  - "*.preview.tkpham.com"
-issuerName: "letsencrypt-prod"

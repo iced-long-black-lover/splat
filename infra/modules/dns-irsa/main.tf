@@ -1,9 +1,9 @@
 # AWS identities the preview add-ons need on a workload cluster. ArgoCD installs the add-ons
 # themselves (ingress-nginx, cert-manager, the wildcard certificate and external-dns) from
-# gitops/, and reads these roles from the cluster's ArgoCD registration.
+# the GitOps repo, and reads these roles from the cluster's ArgoCD registration.
 
 locals {
-  # Must match the namespaces and service accounts the add-ons use in gitops/addons
+  # Must match the namespaces and service accounts the add-ons use in the GitOps repo's addons/
   controllers = {
     external_dns = { namespace = "external-dns", name = "external-dns" }
     cert_manager = { namespace = "cert-manager", name = "cert-manager" }

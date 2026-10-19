@@ -24,7 +24,7 @@ output "kubeconfig_command" {
 }
 
 # Read by the factory, which hands these to ArgoCD on this cluster's registration so the
-# preview add-ons in gitops/addons can template their Helm values from them
+# preview add-ons in the GitOps repo's addons/ can template their Helm values from them
 output "preview_addons" {
   description = "Settings the preview add-ons need on this cluster"
   value = {

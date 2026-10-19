@@ -1,5 +1,0 @@
-apiVersion: v2
-name: cert-issuer
-description: ACME ClusterIssuer solving DNS-01 challenges through Route53
-type: application
-version: 0.1.0
