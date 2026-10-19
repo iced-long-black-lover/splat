@@ -144,7 +144,7 @@ label to loadable page.
 | 1   | ArgoCD ApplicationSet controller | A PR labelled `preview`, found by polling GitHub every 60s | An `Application` for that PR                                                                              |
 | 2   | ArgoCD application controller    | The new `Application`                                      | The `preview-<repo>-<number>` namespace, and the app's `deploy/` manifests plus an `Ingress`              |
 | 3   | ingress-nginx                    | An `Ingress` with `ingressClassName: nginx`                | A routing rule on the shared load balancer, and the LB's address written back into the Ingress's `status` |
-| 4   | external-dns                     | That `status` address                                      | An `A` record for `pr-<number>.preview.tkpham.com` in Route53                                             |
+| 4   | external-dns                     | That `status` address                                      | An `A` record for `pr-<number>-<repo>.preview.tkpham.com` in Route53                                      |
 | 5   | Your browser                     | DNS resolves, TLS terminates at nginx                      | The preview page                                                                                          |
 
 Two things worth understanding, because they are where the surprises live:
