@@ -218,7 +218,7 @@ infra/
     bastion/              # SSM-only bastion for reaching a private cluster API
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
-    preview-environment/  # IRSA roles for the preview add-ons, which ArgoCD installs from gitops/
+    dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from gitops/
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 gitops/
   addons/                 # ingress-nginx, cert-manager, cert issuer, wildcard certificate, external-dns

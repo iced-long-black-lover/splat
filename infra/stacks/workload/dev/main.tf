@@ -37,8 +37,8 @@ module "cluster" {
 
 # ------------------------------------ Preview Environments ------------------------------------
 
-module "preview" {
-  source = "../../../modules/preview-environment"
+module "dns_irsa" {
+  source = "../../../modules/dns-irsa"
 
   name                 = local.project.id
   oidc_provider_arn    = module.cluster.oidc_provider_arn

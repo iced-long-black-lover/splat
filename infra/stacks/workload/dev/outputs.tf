@@ -32,8 +32,8 @@ output "preview_addons" {
     region                = local.region
     hosted_zone_id        = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
     dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
-    external_dns_role_arn = module.preview.external_dns_role_arn
-    cert_manager_role_arn = module.preview.cert_manager_role_arn
+    external_dns_role_arn = module.dns_irsa.external_dns_role_arn
+    cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
 
     # Must differ from every other external-dns writing to the preview zone, or two
     # instances will treat each other's records as unowned
