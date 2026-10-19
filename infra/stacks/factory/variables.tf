@@ -26,7 +26,7 @@ locals {
 
   project = {
     id              = "ssdp-factory"
-    gitops_repo_url = "https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform-Git-Ops"
+    gitops_repo_url = "https://github.com/iced-long-black-lover/self-service-developer-platform-gitops"
   }
 
   tags = {

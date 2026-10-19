@@ -225,11 +225,11 @@ docs/assets/              # architecture diagrams (draw.io)
 
 The platform spans three repositories, one per responsibility:
 
-| Repository                                                                                                 | Holds                                                                       |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Self-Service-AWS-Developer-Platform (this one)                                                             | Terraform that builds the platform's AWS resources and installs ArgoCD      |
-| [Self-Service-AWS-Developer-Platform-Git-Ops](https://github.com/iced-long-black-lover/Self-Service-AWS-Developer-Platform-Git-Ops) | Desired state of the clusters: add-ons, the PR preview ApplicationSet, charts |
-| [self-service-aws-developer-platform-test-app](https://github.com/iced-long-black-lover/self-service-aws-developer-platform-test-app) | An app that joins the platform through the `Dockerfile` and `deploy/` contract |
+| Repository                                                                                             | Holds                                                                          |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| self-service-developer-platform (this one)                                                             | Terraform that builds the platform's AWS resources and installs ArgoCD         |
+| [self-service-developer-platform-gitops](https://github.com/iced-long-black-lover/self-service-developer-platform-gitops) | Desired state of the clusters: add-ons, the PR preview ApplicationSet, charts  |
+| [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1)   | An app that joins the platform through the `Dockerfile` and `deploy/` contract |
 
 ## Getting started
 
