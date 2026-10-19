@@ -3,7 +3,7 @@
 # gitops/, and reads these roles from the cluster's ArgoCD registration.
 
 locals {
-  # Must match the namespaces and service accounts the add-ons use in gitops/applications/addons
+  # Must match the namespaces and service accounts the add-ons use in gitops/addons
   controllers = {
     external_dns = { namespace = "external-dns", name = "external-dns" }
     cert_manager = { namespace = "cert-manager", name = "cert-manager" }

@@ -221,9 +221,9 @@ infra/
     preview-environment/  # IRSA roles for the preview add-ons, which ArgoCD installs from gitops/
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 gitops/
-  applications/           # what the ArgoCD root app syncs - the ApplicationSet that creates PR previews
-    addons/               # ingress-nginx, cert-manager, cert issuer, wildcard certificate, external-dns
+  addons/                 # ingress-nginx, cert-manager, cert issuer, wildcard certificate, external-dns
                           # on every cluster the factory labels for previews
+  applications/           # the ApplicationSet that creates PR previews
   charts/
     cert-issuer/          # Let's Encrypt ClusterIssuer solving DNS-01 through Route53
     preview-certificate/  # wildcard certificate ingress-nginx serves for every preview

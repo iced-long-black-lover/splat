@@ -10,7 +10,7 @@ locals {
       ca_data         = state.outputs.cluster_ca_data
       deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
 
-      # Clusters that serve previews get the preview add-ons from gitops/applications/addons,
+      # Clusters that serve previews get the preview add-ons from gitops/addons,
       # which select on this label and template their Helm values from these annotations
       labels = try(state.outputs.preview_addons, null) == null ? {} : {
         "ssdp.io/preview-addons" = "enabled"
