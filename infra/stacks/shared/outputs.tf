@@ -8,9 +8,9 @@ output "ecr_repository_arn" {
   value       = aws_ecr_repository.artifacts.arn
 }
 
-output "preview_hosted_zone_id" {
-  description = "Zone that preview hostnames are created in"
-  value       = aws_route53_zone.preview.zone_id
+output "ssdp_hosted_zone_id" {
+  description = "Zone that preview and dev hostnames are created in"
+  value       = aws_route53_zone.ssdp.zone_id
 }
 
 output "workload_preview_dns_role_arn" {

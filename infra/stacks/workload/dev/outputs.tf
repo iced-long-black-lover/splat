@@ -28,9 +28,11 @@ output "kubeconfig_command" {
 output "preview_addons" {
   description = "Settings the preview add-ons need on this cluster"
   value = {
-    domain                = "preview.tkpham.com"
+    domain                = "preview.ssdp.tkpham.com"
+    dev_domain            = "dev.ssdp.tkpham.com"
+    zone_domain           = "ssdp.tkpham.com"
     region                = local.region
-    hosted_zone_id        = data.terraform_remote_state.shared.outputs.preview_hosted_zone_id
+    hosted_zone_id        = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
     dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
     external_dns_role_arn = module.dns_irsa.external_dns_role_arn
     cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn

@@ -144,7 +144,7 @@ label to loadable page.
 | 1   | ArgoCD ApplicationSet controller | A PR labelled `preview`, found by polling GitHub every 60s | An `Application` for that PR                                                                              |
 | 2   | ArgoCD application controller    | The new `Application`                                      | The `preview-<repo>-<number>` namespace, and the PR's image as a Deployment, Service and `Ingress`        |
 | 3   | ingress-nginx                    | An `Ingress` with `ingressClassName: nginx`                | A routing rule on the shared load balancer, and the LB's address written back into the Ingress's `status` |
-| 4   | external-dns                     | That `status` address                                      | An `A` record for `pr-<number>-<repo>.preview.tkpham.com` in Route53                                      |
+| 4   | external-dns                     | That `status` address                                      | An `A` record for `pr-<number>-<name>-<repo>.preview.ssdp.tkpham.com` in Route53                          |
 | 5   | Your browser                     | DNS resolves, TLS terminates at nginx                      | The preview page                                                                                          |
 
 Two things worth understanding, because they are where the surprises live:
@@ -155,12 +155,12 @@ step 3: external-dns needs an address to point the record at, and only the ingre
 controller can supply one.
 
 **Certificates are not created per PR.** A single wildcard certificate for
-`*.preview.tkpham.com` is issued once by cert-manager and handed to nginx as its default.
+`*.preview.ssdp.tkpham.com` is issued once by cert-manager and handed to nginx as its default.
 Every preview reuses it, so no PR waits on certificate issuance.
 
 When the PR closes, the ApplicationSet deletes the `Application`, its finalizer tears
 down the namespace, and external-dns removes the DNS record - it runs `policy: sync`
-against a dedicated `preview.tkpham.com` zone, so it is allowed to delete.
+against a dedicated `ssdp.tkpham.com` zone, so it is allowed to delete.
 
 #### Components
 

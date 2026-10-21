@@ -110,31 +110,33 @@ resource "aws_ecr_repository_policy" "artifacts" {
 
 # ------------------------------------ DNS ------------------------------------ 
 
-# A dedicated zone for preview hostnames
-resource "aws_route53_zone" "preview" {
-  name = "preview.tkpham.com"
+resource "aws_route53_zone" "ssdp" {
+  name = "ssdp.tkpham.com"
+
+  # Lets teardown delete the zone while external-dns records are still in it
+  force_destroy = true
 }
 
 # Set TTL small so that dev's host or router doesn't cache this forever 
-resource "aws_route53_record" "preview_soa" {
-  zone_id = aws_route53_zone.preview.zone_id
-  name    = aws_route53_zone.preview.name
+resource "aws_route53_record" "ssdp_soa" {
+  zone_id = aws_route53_zone.ssdp.zone_id
+  name    = aws_route53_zone.ssdp.name
   type    = "SOA"
   ttl     = 60
 
   allow_overwrite = true
 
   records = [
-    "${aws_route53_zone.preview.name_servers[0]}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"
+    "${aws_route53_zone.ssdp.name_servers[0]}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"
   ]
 }
 
-resource "aws_route53_record" "preview_delegation" {
+resource "aws_route53_record" "ssdp_delegation" {
   zone_id = "Z00976962HIKMBIBL8734" # tkpham.com
-  name    = "preview.tkpham.com"
+  name    = "ssdp.tkpham.com"
   type    = "NS"
   ttl     = 300
-  records = aws_route53_zone.preview.name_servers
+  records = aws_route53_zone.ssdp.name_servers
 }
 
 # ------------------------------------ Cross-Account Access ------------------------------------ 
@@ -158,7 +160,7 @@ resource "aws_iam_role" "workload_preview_dns" {
 
 resource "aws_iam_policy" "allow_preview_dns" {
   name        = "AllowWorkloadPreviewDns"
-  description = "Record writes in the preview zone for external-dns and cert-manager running in workload accounts"
+  description = "Record writes in the platform zone for external-dns and cert-manager running in workload accounts"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -170,7 +172,7 @@ resource "aws_iam_policy" "allow_preview_dns" {
           "route53:ListResourceRecordSets",
           "route53:ListTagsForResources"
         ]
-        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.preview.zone_id}"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
       },
       {
         # cert-manager polls this while a DNS-01 challenge propagates
