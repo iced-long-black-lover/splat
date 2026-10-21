@@ -17,6 +17,12 @@ resource "helm_release" "argocd" {
   }]
 
   values = [yamlencode({
+    configs = {
+      params = {
+        # Lets pr-preview's **/ssdp.yaml find ssdp.yaml in any folder, including the repo root
+        "applicationsetcontroller.enable.new.git.file.globbing" = true
+      }
+    }
     controller = {
       serviceAccount = {
         annotations = {

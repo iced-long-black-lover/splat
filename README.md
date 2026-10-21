@@ -175,7 +175,7 @@ shows the components in the order that they do their tasks.
 | ApplicationSet          | Factory cluster        | The ApplicationSet reads GitHub every 60 seconds. It makes one Application for each pull request that has the label.              |
 | Application controller  | Factory cluster        | The controller reads the Application. Then the controller applies the manifests to the workload cluster.                          |
 | Cross-account role      | Workload account       | The role lets the controller use the API of the workload cluster.                                                                 |
-| `ssdp.yaml` file        | Application repository | The file opts the repository in. It also sets the port, health path and size of the application.                                  |
+| `ssdp.yaml` file        | Application repository | Each folder with this file and a Dockerfile is one component. It sets the name, port and size.                                    |
 | `preview-app` chart     | GitOps repository      | The chart runs the image of each pull request. It makes the Deployment, the Service and the Ingress.                              |
 | ingress-nginx           | Workload cluster       | The controller reads the Ingress. Then the controller sends the traffic to the application.                                       |
 | Load balancer           | Workload account       | The load balancer receives the traffic from the internet. ingress-nginx writes the address of the load balancer into the Ingress. |
