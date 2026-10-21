@@ -71,7 +71,7 @@ truly matters.
 ## How to achieve objectives
 
 1. **Self-service onboarding.** App teams ship without filing infra tickets:
-   - A repo joins the platform by following one documented contract: a `Dockerfile` and a `deploy/` directory.
+   - A repo joins the platform by following one documented contract: a `Dockerfile` and an `ssdp.yaml` file.
    - Onboarding a new repo needs no change in the platform repository.
    - App teams never handle AWS credentials, clusters or DNS directly.
 2. **Multiple teams share the same cluster safely:**
@@ -142,7 +142,7 @@ label to loadable page.
 | #   | Who acts                         | What it sees                                               | What it creates                                                                                           |
 | --- | -------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | 1   | ArgoCD ApplicationSet controller | A PR labelled `preview`, found by polling GitHub every 60s | An `Application` for that PR                                                                              |
-| 2   | ArgoCD application controller    | The new `Application`                                      | The `preview-<repo>-<number>` namespace, and the app's `deploy/` manifests plus an `Ingress`              |
+| 2   | ArgoCD application controller    | The new `Application`                                      | The `preview-<repo>-<number>` namespace, and the PR's image as a Deployment, Service and `Ingress`        |
 | 3   | ingress-nginx                    | An `Ingress` with `ingressClassName: nginx`                | A routing rule on the shared load balancer, and the LB's address written back into the Ingress's `status` |
 | 4   | external-dns                     | That `status` address                                      | An `A` record for `pr-<number>-<repo>.preview.tkpham.com` in Route53                                      |
 | 5   | Your browser                     | DNS resolves, TLS terminates at nginx                      | The preview page                                                                                          |
@@ -175,8 +175,8 @@ shows the components in the order that they do their tasks.
 | ApplicationSet          | Factory cluster        | The ApplicationSet reads GitHub every 60 seconds. It makes one Application for each pull request that has the label.              |
 | Application controller  | Factory cluster        | The controller reads the Application. Then the controller applies the manifests to the workload cluster.                          |
 | Cross-account role      | Workload account       | The role lets the controller use the API of the workload cluster.                                                                 |
-| `deploy/` directory     | Application repository | The directory holds the manifests of the application.                                                                             |
-| `preview-ingress` chart | GitOps repository      | The chart makes one Ingress for each pull request.                                                                                |
+| `ssdp.yaml` file        | Application repository | The file opts the repository in. It also sets the port, health path and size of the application.                                  |
+| `preview-app` chart     | GitOps repository      | The chart runs the image of each pull request. It makes the Deployment, the Service and the Ingress.                              |
 | ingress-nginx           | Workload cluster       | The controller reads the Ingress. Then the controller sends the traffic to the application.                                       |
 | Load balancer           | Workload account       | The load balancer receives the traffic from the internet. ingress-nginx writes the address of the load balancer into the Ingress. |
 | external-dns            | Workload cluster       | external-dns reads the address from the Ingress. Then external-dns writes a DNS record.                                           |
@@ -229,7 +229,7 @@ The platform spans three repositories, one per responsibility:
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | self-service-developer-platform (this one)                                                             | Terraform that builds the platform's AWS resources and installs ArgoCD         |
 | [self-service-developer-platform-gitops](https://github.com/iced-long-black-lover/self-service-developer-platform-gitops) | Desired state of the clusters: add-ons, the PR preview ApplicationSet, charts  |
-| [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1)   | An app that joins the platform through the `Dockerfile` and `deploy/` contract |
+| [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1)   | An app that joins the platform through the `Dockerfile` and `ssdp.yaml` contract|
 
 ## Getting started
 
