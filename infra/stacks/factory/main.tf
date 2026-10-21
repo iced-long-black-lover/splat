@@ -14,6 +14,18 @@ data "terraform_remote_state" "workload" {
   }
 }
 
+# Shared resources such as the platform ECR repository
+data "terraform_remote_state" "shared" {
+  backend = "s3"
+
+  config = {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "shared/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
+}
+
 # ------------------------------------ Foundation ------------------------------------
 
 module "foundation" {
@@ -52,5 +64,18 @@ module "argocd" {
   managed_clusters = local.workload_clusters
 
   # The Helm releases need running nodes
+  depends_on = [module.cluster]
+}
+
+# ------------------------------------ Kargo ------------------------------------
+
+module "kargo" {
+  source = "../../modules/kargo"
+
+  name               = local.project.id
+  oidc_provider_arn  = module.cluster.oidc_provider_arn
+  oidc_issuer        = module.cluster.oidc_issuer
+  ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
+
   depends_on = [module.cluster]
 }
