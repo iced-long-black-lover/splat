@@ -1,0 +1,67 @@
+# Architecture
+
+The platform uses two kinds of AWS account. The factory account builds the images and deploys them. Each environment has a workload account, which runs the apps. Three kinds of repo hold the code: one repo for the AWS resources, one repo for the cluster state, and the app repos.
+
+## Factory and workload accounts
+
+```
+                          Factory account
+        +----------------------------------------------+
+        |  EKS "factory" cluster                       |
+        |    argocd  - watches GitHub, owns delivery   |
+        |    kargo   - promotes dev to prod (planned)  |
+        |  ECR       - images for every account        |
+        +---------------+------------------+-----------+
+                        |                  |
+              assume role + EKS access entry
+                        |                  |
+              +---------v----+      +------v-------+
+              | dev account  |      | prd account  |
+              |   EKS        |      |   EKS        |
+              +--------------+      +--------------+
+```
+
+The factory runs ArgoCD and Kargo, and holds the ECR registry. The workload accounts run the apps, one account for each environment. The dev environment exists now. The prod environment is optional. See [Add prod](build-the-platform.md#add-prod).
+
+ArgoCD runs one time, in the factory. It reaches each workload cluster through the ArgoCD deploy role, an IAM role in the workload account, and an EKS access entry. The workload nodes pull images from the ECR registry through a registry policy.
+
+The prod cluster API is private. Operators reach it through a bastion that accepts only AWS Systems Manager (SSM) sessions.
+
+Kargo will promote the image of each `main` build from dev to prod. The dev stage is not complete yet, so no promotion runs now.
+
+## Three kinds of repo
+
+| Repo | Holds |
+| --- | --- |
+| self-service-developer-platform (this repo) | The Terraform that builds the AWS resources of the platform and installs ArgoCD. |
+| [self-service-developer-platform-gitops](https://github.com/iced-long-black-lover/self-service-developer-platform-gitops) | The state of the clusters: the add-ons, the ApplicationSet for previews and the Helm charts. |
+| [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1), [self-service-developer-platform-app-2](https://github.com/iced-long-black-lover/self-service-developer-platform-app-2) | Example apps. Each app follows the contract: a `Dockerfile` and an `ssdp.yaml` file. |
+
+ArgoCD syncs the GitOps repo. A change merged to `main` in that repo gets to the clusters without a Terraform run.
+
+## What this repo holds
+
+```
+infra/
+  stacks/
+    shared/               # ECR, GitHub Actions role, preview DNS zone, cross-account DNS role
+    factory/              # foundation, EKS cluster, ArgoCD, Kargo, root app, workload cluster registration
+    workload/dev/         # foundation, EKS cluster with the ArgoCD deploy role, preview add-on roles
+    workload/prd/         # foundation with its own CIDRs, private EKS cluster, bastion - no previews
+  modules/
+    foundation/           # VPC, public and private subnets, NAT instances and cluster role
+    bastion/              # SSM-only bastion for reaching a private cluster API
+    argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
+    kargo/                # Kargo namespace, admin secret and controller IRSA role
+    cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
+    dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from the GitOps repo
+  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
+docs/                     # guides and design docs
+docs/assets/              # architecture diagrams (draw.io)
+```
+
+For more detail on some modules, read their READMEs:
+
+- [foundation](../infra/modules/foundation/README.md)
+- [cluster](../infra/modules/cluster/README.md)
+- [kargo](../infra/modules/kargo/README.md)
