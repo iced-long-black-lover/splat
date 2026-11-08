@@ -46,7 +46,7 @@ The table shows the platform parts in the order that they act.
 | ApplicationSet | Factory cluster | The ApplicationSet reads GitHub every 60 seconds. It makes one Application for each component of each pull request that has the label. |
 | Application controller | Factory cluster | The controller reads the Application. Then the controller applies the manifests to the workload cluster. |
 | ArgoCD deploy role | Workload account | The role lets the controller use the API of the workload cluster. |
-| `preview-app` chart | GitOps repo | The chart runs the image of each pull request. It makes the Deployment, the Service and the Ingress. |
+| `app` chart | GitOps repo | The chart runs the image of each pull request. It makes the Deployment, the Service and the Ingress. Dev uses the same chart with different values. |
 | ingress-nginx | Workload cluster | The controller reads the Ingress. Then the controller sends the traffic to the app. |
 | Load balancer | Workload account | The load balancer receives the traffic from the internet. ingress-nginx writes the address of the load balancer into the Ingress. |
 | external-dns | Workload cluster | external-dns reads the address from the Ingress. Then external-dns writes a DNS record. |
