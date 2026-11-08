@@ -58,7 +58,9 @@ resource "helm_release" "argocd_apps" {
           repoURL        = var.gitops_repo_url
           targetRevision = var.gitops_revision
           path           = var.gitops_path
-          directory      = { recurse = true, exclude = "charts/*" } # Recursively syncs
+          # Recursively syncs. charts/ holds Helm charts and envs/ holds Helm values Kargo writes,
+          # neither of which are manifests to apply directly.
+          directory = { recurse = true, exclude = "{charts/*,envs/*}" }
         }
 
         destination = {

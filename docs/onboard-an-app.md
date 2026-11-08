@@ -50,5 +50,5 @@ If the build workflow fails in the "Find and validate components" step, read the
 
 ## After the pull request
 
-- When you merge the pull request, CI builds each component again from `main`. The image tag is `<repo>-<name>-<sha>`. The platform does not deploy these images yet, because the dev stage of Kargo is not complete.
+- When you merge the pull request, CI builds each component again from `main`. The image tag is `<ulid>-<repo>-<name>-<sha>`. The ULID starts with the build time, so tags sort from oldest to newest. The platform does not deploy these images yet, because the dev stage of Kargo is not complete.
 - When the pull request closes or merges, the platform deletes the preview app and the preview images. The empty namespace stays.

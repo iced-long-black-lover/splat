@@ -77,5 +77,9 @@ module "kargo" {
   oidc_issuer        = module.cluster.oidc_issuer
   ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
 
+  git_credentials_url = "https://github.com/iced-long-black-lover"
+  git_username        = "iced-long-black-lover"
+  git_pat             = var.git_pat
+
   depends_on = [module.cluster]
 }

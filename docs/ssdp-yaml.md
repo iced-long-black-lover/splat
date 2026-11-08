@@ -29,7 +29,7 @@ The build workflow checks each `ssdp.yaml` file before it builds an image. The w
 | Item | Format |
 | --- | --- |
 | Image tag for a pull request | `<repo>-pr-<number>-<name>-<head sha>` |
-| Image tag for `main` | `<repo>-<name>-<sha>` |
+| Image tag for `main` | `<ulid>-<repo>-<name>-<sha>` |
 | Preview URL | `https://pr-<number>-<name>-<repo>.preview.ssdp.tkpham.com` |
 | Preview namespace | `preview-<repo>-<number>` |
 

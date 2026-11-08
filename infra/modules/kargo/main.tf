@@ -33,6 +33,33 @@ resource "kubernetes_secret_v1" "api" {
   }
 }
 
+# ------------------------------------ Git credentials ------------------------------------
+
+# Kargo looks up credentials in each Project's namespace, then in this shared one, so every
+# generated Project can use them. The chart is told not to create it, since Terraform must.
+resource "kubernetes_namespace_v1" "shared_resources" {
+  metadata {
+    name = "kargo-shared-resources"
+  }
+}
+
+resource "kubernetes_secret_v1" "github" {
+  metadata {
+    name      = "github"
+    namespace = kubernetes_namespace_v1.shared_resources.metadata[0].name
+    labels = {
+      "kargo.akuity.io/cred-type" = "git"
+    }
+  }
+
+  data = {
+    repoURL        = "${var.git_credentials_url}/.*"
+    repoURLIsRegex = "true"
+    username       = var.git_username
+    password       = var.git_pat
+  }
+}
+
 # ------------------------------------ Controller IRSA ------------------------------------
 
 # Lets the Kargo controller discover new images in ECR. Kargo first tries a per-Project role
