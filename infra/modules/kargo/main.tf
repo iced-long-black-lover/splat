@@ -62,8 +62,9 @@ resource "kubernetes_secret_v1" "github" {
 
 # ------------------------------------ Controller IRSA ------------------------------------
 
-# Lets the Kargo controller discover new images in ECR. Kargo first tries a per-Project role
-# named kargo-project-<project>, then falls back to this one, so Projects need no Terraform.
+# Lets the Kargo controller discover new images in ECR. All Projects share this one role, so
+# there are no per-Project roles. Kargo always tries to assume kargo-project-<project> first.
+# This role has no sts:AssumeRole permission, so AWS denies that, and Kargo uses this role.
 resource "aws_iam_role" "controller" {
   name               = "${var.name}-kargo-controller"
   assume_role_policy = data.aws_iam_policy_document.controller_assume_role.json
