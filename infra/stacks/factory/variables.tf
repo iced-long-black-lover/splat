@@ -1,8 +1,18 @@
 locals {
   workload_envs = toset(["dev"]) // Add "prd" once stacks/workload/prd is applied
 
+  addons = {
+    factory  = ["cert-manager", "kargo"]
+    workload = ["cert-manager", "cert-issuer", "external-dns", "ingress-nginx", "kyverno", "preview-certificate", "preview-quotas"]
+  }
+  addon_labels = {
+    for kind, names in local.addons : kind => { for name in names : "addons.ssdp.io/${name}" => "enabled" }
+  }
+
   # Workload clusters ArgoCD deploys into. ArgoCD requires a unique cluster name, and the EKS
   # cluster names are identical across workload accounts, so the environment names it.
+  # An environment whose stack has no cluster is skipped, so the factory can still be planned
+  # and destroyed after a workload stack was destroyed first.
   workload_clusters = {
     for env, state in data.terraform_remote_state.workload : "workload-cluster-${env}" => {
       cluster_name    = state.outputs.cluster_name
@@ -10,15 +20,11 @@ locals {
       ca_data         = state.outputs.cluster_ca_data
       deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
 
-      # Clusters that serve previews get the preview add-ons from the GitOps repo's addons/,
-      # which select on this label and template their Helm values from these annotations
-      labels = try(state.outputs.preview_addons, null) == null ? {} : {
-        "ssdp.io/preview-addons" = "enabled"
-      }
+      labels = try(state.outputs.preview_addons, null) == null ? {} : local.addon_labels.workload
       annotations = try(state.outputs.preview_addons, null) == null ? {} : {
-        for key, value in state.outputs.preview_addons : "preview.ssdp.io/${replace(key, "_", "-")}" => value
+        for key, value in state.outputs.preview_addons : "ssdp.io/${replace(key, "_", "-")}" => value
       }
-    }
+    } if try(state.outputs.cluster_name, null) != null
   }
 
   subnet_ids       = module.foundation.private_subnet_ids
@@ -32,7 +38,6 @@ locals {
   tags = {
     "ManagedBy" = "Terraform",
     "Stack"     = "factory",
-    "Repo"      = "."
   }
 }
 

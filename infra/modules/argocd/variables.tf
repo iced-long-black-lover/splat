@@ -61,3 +61,12 @@ variable "managed_clusters" {
   }))
   default = {}
 }
+
+variable "self_cluster" {
+  description = "Name, labels and annotations of the cluster ArgoCD runs in, so ApplicationSets can match it"
+  type = object({
+    name        = string
+    labels      = optional(map(string), {})
+    annotations = optional(map(string), {})
+  })
+}

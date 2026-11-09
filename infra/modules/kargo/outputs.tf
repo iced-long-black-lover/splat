@@ -5,6 +5,6 @@ output "admin_password" {
 }
 
 output "controller_role_arn" {
-  description = "Role the Kargo controller runs as. Must match controller.serviceAccount.iamRole in the GitOps repo."
+  description = "The IAM role that the Kargo controller uses. The factory stack puts this role in an annotation on the factory cluster registration in ArgoCD."
   value       = aws_iam_role.controller.arn
 }

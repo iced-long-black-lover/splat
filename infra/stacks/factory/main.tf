@@ -63,6 +63,14 @@ module "argocd" {
 
   managed_clusters = local.workload_clusters
 
+  self_cluster = {
+    name   = "factory"
+    labels = local.addon_labels.factory
+    annotations = {
+      "ssdp.io/kargo-controller-role-arn" = module.kargo.controller_role_arn
+    }
+  }
+
   # The Helm releases need running nodes
   depends_on = [module.cluster]
 }

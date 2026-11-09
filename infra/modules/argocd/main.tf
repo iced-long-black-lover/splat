@@ -212,3 +212,23 @@ resource "kubernetes_secret_v1" "managed_cluster" {
 
   depends_on = [helm_release.argocd]
 }
+
+# Registers the cluster ArgoCD runs in with labels and annotations, so ApplicationSets can match it
+resource "kubernetes_secret_v1" "self_cluster" {
+  metadata {
+    name        = var.self_cluster.name
+    namespace   = local.namespace
+    annotations = var.self_cluster.annotations
+    labels = merge(var.self_cluster.labels, {
+      "argocd.argoproj.io/secret-type" = "cluster"
+    })
+  }
+
+  data = {
+    name   = var.self_cluster.name
+    server = "https://kubernetes.default.svc"
+    config = jsonencode({ tlsClientConfig = { insecure = false } })
+  }
+
+  depends_on = [helm_release.argocd]
+}
