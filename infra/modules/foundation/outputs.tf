@@ -22,3 +22,8 @@ output "vpc_cidr" {
   description = "CIDR block of the VPC"
   value       = aws_vpc.this.cidr_block
 }
+
+output "private_route_table_ids" {
+  description = "Route tables of the private subnets, one per AZ, for routes to peered VPCs"
+  value       = values(aws_route_table.private)[*].id
+}

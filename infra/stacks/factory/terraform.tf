@@ -36,6 +36,15 @@ provider "aws" {
   profile = "personal-management"
 }
 
+# The prd account, which accepts the VPC peering and routes back to the factory
+provider "aws" {
+  alias   = "prd"
+  region  = "ap-southeast-2"
+  profile = "personal-prd"
+
+  allowed_account_ids = ["501430758217"]
+}
+
 provider "kubernetes" {
   host = module.cluster.cluster_endpoint
 

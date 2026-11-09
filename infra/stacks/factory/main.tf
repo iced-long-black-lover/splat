@@ -91,3 +91,48 @@ module "kargo" {
 
   depends_on = [module.cluster]
 }
+
+# ------------------------------------ prd Peering ------------------------------------
+
+# The prd cluster API is private, so ArgoCD reaches it over this peering.
+# Skipped while the prd stack has no VPC.
+locals {
+  prd_vpc = try(data.terraform_remote_state.workload["prd"].outputs.vpc, null)
+}
+
+resource "aws_vpc_peering_connection" "prd" {
+  count = local.prd_vpc == null ? 0 : 1
+
+  vpc_id        = module.foundation.vpc_id
+  peer_vpc_id   = local.prd_vpc.id
+  peer_owner_id = "501430758217"
+
+  tags = merge(local.tags, { Name = "${local.project.id}-to-prd" })
+}
+
+resource "aws_vpc_peering_connection_accepter" "prd" {
+  count    = local.prd_vpc == null ? 0 : 1
+  provider = aws.prd
+
+  vpc_peering_connection_id = aws_vpc_peering_connection.prd[0].id
+  auto_accept               = true
+
+  tags = merge(local.tags, { Name = "${local.project.id}-to-prd" })
+}
+
+resource "aws_route" "factory_to_prd" {
+  for_each = local.prd_vpc == null ? {} : { for i, id in module.foundation.private_route_table_ids : i => id }
+
+  route_table_id            = each.value
+  destination_cidr_block    = local.prd_vpc.cidr
+  vpc_peering_connection_id = aws_vpc_peering_connection_accepter.prd[0].id
+}
+
+resource "aws_route" "prd_to_factory" {
+  for_each = local.prd_vpc == null ? {} : { for i, id in local.prd_vpc.private_route_table_ids : i => id }
+  provider = aws.prd
+
+  route_table_id            = each.value
+  destination_cidr_block    = module.foundation.vpc_cidr
+  vpc_peering_connection_id = aws_vpc_peering_connection_accepter.prd[0].id
+}

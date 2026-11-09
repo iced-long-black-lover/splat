@@ -111,7 +111,7 @@ resource "aws_ecr_repository_policy" "artifacts" {
 # ------------------------------------ DNS ------------------------------------ 
 
 resource "aws_route53_zone" "ssdp" {
-  name = "ssdp.tkpham.com"
+  name = local.zone
 
   # Lets teardown delete the zone while external-dns records are still in it
   force_destroy = true
@@ -141,37 +141,50 @@ resource "aws_route53_record" "ssdp_delegation" {
 
 # ------------------------------------ Cross-Account Access ------------------------------------ 
 
-resource "aws_iam_role" "workload_preview_dns" {
-  name = "${local.project.id}-workload-preview-dns-role"
+# One role per workload environment, so a cluster can only change its own records
+resource "aws_iam_role" "workload_dns" {
+  for_each = local.workload_account_ids
+
+  name = "${local.project.id}-workload-${each.key}-dns-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = "sts:AssumeRole"
-        Principal = {
-          AWS = [for id in values(local.workload_account_ids) : "arn:aws:iam::${id}:root"]
-        }
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Principal = { AWS = "arn:aws:iam::${each.value}:root" }
       }
     ]
   })
 }
 
-resource "aws_iam_policy" "allow_preview_dns" {
-  name        = "AllowWorkloadPreviewDns"
-  description = "Record writes in the platform zone for external-dns and cert-manager running in workload accounts"
+resource "aws_iam_role_policy" "workload_dns" {
+  for_each = local.workload_account_ids
+
+  name = "dns"
+  role = aws_iam_role.workload_dns[each.key].id
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
-        Effect = "Allow"
-        Action = [
-          "route53:ChangeResourceRecordSets",
-          "route53:ListResourceRecordSets",
-          "route53:ListTagsForResources"
-        ]
+        # Only the environment's own names, which also covers the DNS-01 challenge records
+        Effect   = "Allow"
+        Action   = "route53:ChangeResourceRecordSets"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = local.dns_scopes[each.key].allow
+          }
+          "ForAllValues:StringEquals" = {
+            "route53:ChangeResourceRecordSetsRecordTypes" = ["A", "AAAA", "CNAME", "TXT"]
+          }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:ListResourceRecordSets", "route53:ListTagsForResources"]
         Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
       },
       {
@@ -186,12 +199,19 @@ resource "aws_iam_policy" "allow_preview_dns" {
         Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
         Resource = "*"
       }
-    ]
+      ], length(local.dns_scopes[each.key].deny) == 0 ? [] : [
+      {
+        # Names under the zone that belong to other environments
+        Effect   = "Deny"
+        Action   = "route53:ChangeResourceRecordSets"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
+        Condition = {
+          "ForAnyValue:StringLike" = {
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = local.dns_scopes[each.key].deny
+          }
+        }
+      }
+    ])
   })
-}
-
-resource "aws_iam_role_policy_attachment" "workload_preview_dns" {
-  role       = aws_iam_role.workload_preview_dns.name
-  policy_arn = aws_iam_policy.allow_preview_dns.arn
 }
 

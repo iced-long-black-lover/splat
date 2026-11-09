@@ -1,3 +1,16 @@
+# ------------------------------------ Data Sources ------------------------------------
+
+data "terraform_remote_state" "shared" {
+  backend = "s3"
+
+  config = {
+    bucket  = "platform-state-418272797740-ap-southeast-2-an"
+    key     = "shared/terraform.tfstate"
+    region  = "ap-southeast-2"
+    profile = "personal-management"
+  }
+}
+
 # ------------------------------------ Foundation ------------------------------------
 
 module "foundation" {
@@ -26,6 +39,19 @@ module "cluster" {
   private_endpoint = true
   vpc_id           = module.foundation.vpc_id
   vpc_cidr         = module.foundation.vpc_cidr
+
+  api_allowed_cidrs = [local.factory_vpc_cidr]
+}
+
+# ------------------------------------ Add-ons ------------------------------------
+
+module "dns_irsa" {
+  source = "../../../modules/dns-irsa"
+
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
 }
 
 

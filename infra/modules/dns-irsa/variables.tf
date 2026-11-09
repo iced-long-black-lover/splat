@@ -13,7 +13,7 @@ variable "oidc_issuer" {
   type        = string
 }
 
-variable "preview_dns_role_arn" {
-  description = "Factory role the controllers assume to write into the preview zone"
+variable "dns_role_arn" {
+  description = "Role in the factory account the controllers assume to change this environment's records"
   type        = string
 }

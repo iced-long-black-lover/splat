@@ -13,7 +13,7 @@ output "ssdp_hosted_zone_id" {
   value       = aws_route53_zone.ssdp.zone_id
 }
 
-output "workload_preview_dns_role_arn" {
-  description = "Role workload clusters assume to write records in the preview zone"
-  value       = aws_iam_role.workload_preview_dns.arn
+output "workload_dns_role_arns" {
+  description = "Role each workload environment assumes to change its own records in the zone"
+  value       = { for env, role in aws_iam_role.workload_dns : env => role.arn }
 }

@@ -58,3 +58,9 @@ variable "vpc_cidr" {
   type        = string
   default     = null
 }
+
+variable "api_allowed_cidrs" {
+  description = "Other CIDRs allowed to reach the private API endpoint, such as a peered VPC"
+  type        = list(string)
+  default     = []
+}

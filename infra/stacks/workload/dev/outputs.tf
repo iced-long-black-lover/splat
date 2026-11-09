@@ -23,17 +23,17 @@ output "kubeconfig_command" {
   value       = "aws eks update-kubeconfig --region ${local.region} --name ${module.cluster.cluster_name} --role-arn ${module.cluster.cluster_admin_role_arn} --profile ${local.profile}"
 }
 
-# Read by the factory, which hands these to ArgoCD on this cluster's registration so the
-# preview add-ons in the GitOps repo's addons/ can template their Helm values from them
-output "preview_addons" {
-  description = "Settings the preview add-ons need on this cluster"
+# Read by the factory, which puts these as annotations on this cluster's ArgoCD registration
+output "addon_settings" {
+  description = "Settings the add-ons need on this cluster"
   value = {
-    domain                = "preview.ssdp.tkpham.com"
+    # Each gets its own ingress controller and wildcard certificate
+    preview_domain        = "preview.ssdp.tkpham.com"
     dev_domain            = "dev.ssdp.tkpham.com"
     zone_domain           = "ssdp.tkpham.com"
     region                = local.region
     hosted_zone_id        = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
-    dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
+    dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
     external_dns_role_arn = module.dns_irsa.external_dns_role_arn
     cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
 

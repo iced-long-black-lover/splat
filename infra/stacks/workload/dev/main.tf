@@ -40,8 +40,8 @@ module "cluster" {
 module "dns_irsa" {
   source = "../../../modules/dns-irsa"
 
-  name                 = local.project.id
-  oidc_provider_arn    = module.cluster.oidc_provider_arn
-  oidc_issuer          = module.cluster.oidc_issuer
-  preview_dns_role_arn = data.terraform_remote_state.shared.outputs.workload_preview_dns_role_arn
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
 }

@@ -46,6 +46,17 @@ resource "aws_vpc_security_group_ingress_rule" "api_https" {
   cidr_ipv4         = var.vpc_cidr
 }
 
+resource "aws_vpc_security_group_ingress_rule" "api_https_allowed" {
+  for_each = var.private_endpoint ? toset(var.api_allowed_cidrs) : toset([])
+
+  security_group_id = aws_security_group.api[0].id
+  description       = "HTTPS from ${each.value}"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  cidr_ipv4         = each.value
+}
+
 # ------------------------------------ Worker Nodes ------------------------------------
 
 resource "aws_iam_role" "eks_node" {

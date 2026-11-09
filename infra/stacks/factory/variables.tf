@@ -1,9 +1,10 @@
 locals {
-  workload_envs = toset(["dev"]) // Add "prd" once stacks/workload/prd is applied
+  workload_envs = toset(["dev", "prd"])
 
   addons = {
-    factory  = ["cert-manager", "kargo"]
-    workload = ["cert-manager", "cert-issuer", "external-dns", "ingress-nginx", "kyverno", "preview-certificate", "preview-quotas"]
+    factory = ["cert-manager", "kargo"]
+    dev     = ["cert-manager", "cert-issuer", "external-dns", "preview-ingress", "dev-ingress", "kyverno", "preview-quotas"]
+    prd     = ["cert-manager", "cert-issuer", "external-dns", "prd-ingress"]
   }
   addon_labels = {
     for kind, names in local.addons : kind => { for name in names : "addons.ssdp.io/${name}" => "enabled" }
@@ -20,9 +21,9 @@ locals {
       ca_data         = state.outputs.cluster_ca_data
       deploy_role_arn = state.outputs.argocd_cross_account_deploy_role_arn
 
-      labels = try(state.outputs.preview_addons, null) == null ? {} : local.addon_labels.workload
-      annotations = try(state.outputs.preview_addons, null) == null ? {} : {
-        for key, value in state.outputs.preview_addons : "ssdp.io/${replace(key, "_", "-")}" => value
+      labels = try(state.outputs.addon_settings, null) == null ? {} : local.addon_labels[env]
+      annotations = try(state.outputs.addon_settings, null) == null ? {} : {
+        for key, value in state.outputs.addon_settings : "ssdp.io/${replace(key, "_", "-")}" => value
       }
     } if try(state.outputs.cluster_name, null) != null
   }
