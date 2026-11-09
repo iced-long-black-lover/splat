@@ -1,0 +1,201 @@
+name: Build, scan, sign and publish images
+
+# Called by every app repo, so all images are built, scanned and signed the same way. The
+# app repo's workflow sets the triggers, and this one runs in the context of that repo.
+on:
+  workflow_call:
+
+env:
+  AWS_REGION: ap-southeast-2
+  AWS_ACCOUNT_ID: "418272797740"
+  ECR_REPOSITORY: ssdp-factory-artifacts-registry
+
+jobs:
+  # Every folder with ssdp.yaml is one component, built from the Dockerfile next to it
+  discover:
+    runs-on: ubuntu-latest
+
+    # Our convention here to decide which one needs to be deployed
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'preview')
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # One ULID per run, shared by every component. It starts with the build time in ms, so
+      # main tags sort by build order and Kargo can pick the newest from the tag name alone
+      - name: Generate build ULID
+        id: ulid
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulid=$(python3 -c '
+          import os, time
+          alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+          n = (int(time.time() * 1000) << 80) | int.from_bytes(os.urandom(10), "big")
+          print("".join(alphabet[(n >> (5 * i)) & 31] for i in range(25, -1, -1)))
+          ')
+          echo "Build ULID: ${ulid}"
+          echo "ulid=${ulid}" >> "$GITHUB_OUTPUT"
+
+      # Fails here rather than in ArgoCD, where a bad ssdp.yaml blocks every repo's previews
+      - name: Find and validate components
+        id: find
+        shell: bash
+        run: |
+          set -euo pipefail
+          components="[]"
+
+          while IFS= read -r file; do
+            dir=$(dirname "$file")
+            name=$(yq -r '.name // ""' "$file")
+            echo "Found ${file} with name '${name}'"
+
+            if ! [[ "$name" =~ ^[a-z]([a-z0-9-]{0,13}[a-z0-9])?$ ]]; then
+              echo "::error file=${file}::name must be 1-15 lowercase letters, digits or hyphens, starting with a letter"
+              exit 1
+            fi
+            if [ ! -f "${dir}/Dockerfile" ]; then
+              echo "::error file=${file}::no Dockerfile next to ssdp.yaml"
+              exit 1
+            fi
+            if jq -e --arg name "$name" 'any(.name == $name)' <<<"$components" >/dev/null; then
+              echo "::error file=${file}::name '${name}' is used by another ssdp.yaml"
+              exit 1
+            fi
+
+            components=$(jq -c --arg dir "$dir" --arg name "$name" '. + [{dir: $dir, name: $name}]' <<<"$components")
+          done < <(find . -name ssdp.yaml -not -path './.git/*' | sed 's|^\./||' | sort)
+
+          if [ "$components" = "[]" ]; then
+            echo "::error::no ssdp.yaml found"
+            exit 1
+          fi
+
+          echo "Components: ${components}"
+          echo "components=${components}" >> "$GITHUB_OUTPUT"
+
+    outputs:
+      components: ${{ steps.find.outputs.components }}
+      ulid: ${{ steps.ulid.outputs.ulid }}
+
+  docker:
+    needs: discover
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        component: ${{ fromJSON(needs.discover.outputs.components) }}
+
+    permissions:
+      id-token: write # Mint the OIDC token for AWS and for Cosign's keyless signing
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/github-actions
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build image
+        id: build
+        shell: bash
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          # Must match exactly what the platform deploys:
+          #   PR previews: <repo>-pr-<number>-<component>-<PR's head SHA>, read by ArgoCD
+          #   main:        <ULID>-<repo>-<component>-<merge commit SHA>, watched by Kargo
+          IMAGE_TAG: >-
+            ${{ github.event_name == 'push'
+              && format('{0}-{1}-{2}-{3}', needs.discover.outputs.ulid, github.event.repository.name, matrix.component.name, github.sha)
+              || format('{0}-pr-{1}-{2}-{3}', github.event.repository.name, github.event.pull_request.number, matrix.component.name, github.event.pull_request.head.sha) }}
+          COMPONENT_DIR: ${{ matrix.component.dir }}
+        run: |
+          set -euo pipefail
+
+          # Docker rejects tags longer than 128 characters
+          if [ ${#IMAGE_TAG} -gt 128 ]; then
+            echo "::error::image tag has ${#IMAGE_TAG} characters, the limit is 128: ${IMAGE_TAG}"
+            exit 1
+          fi
+
+          image="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          echo "Building ${COMPONENT_DIR} as ${image}"
+
+          # Build time for people and tools. Kargo orders main images by the ULID in the tag
+          docker build "$COMPONENT_DIR" -t "$image" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
+      # Lists every CRITICAL and HIGH finding in the job summary, fixable or not. Never fails.
+      - name: Scan image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          version: v0.76.1
+          severity: CRITICAL,HIGH
+          format: table
+          output: trivy-report.txt
+          exit-code: "0"
+
+      - name: Add scan report to the job summary
+        if: always()
+        shell: bash
+        env:
+          COMPONENT: ${{ matrix.component.name }}
+        run: |
+          {
+            echo "### Trivy: ${COMPONENT}"
+            echo '```'
+            cat trivy-report.txt 2>/dev/null || echo "No report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Blocks the push on a CRITICAL finding that has a fixed version. Unfixed ones only
+      # show in the report above, since the app team cannot act on them.
+      - name: Scan image (gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: "true"
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          skip-setup-trivy: true
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+
+      - name: Push image
+        id: push
+        shell: bash
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE"
+
+          # The signature covers the digest, so a re-pushed tag can't reuse it
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "Pushed ${IMAGE} as ${digest}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      # Keyless: Fulcio issues a short-lived certificate for this job's GitHub OIDC identity,
+      # which names this workflow, and Rekor records the signature
+      - name: Sign image
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$DIGEST"
+          echo "Signed ${DIGEST}"

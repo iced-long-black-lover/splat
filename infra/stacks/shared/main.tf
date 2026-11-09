@@ -39,7 +39,7 @@ resource "aws_iam_role" "github_actions" {
 
 resource "aws_iam_policy" "allow_ecr_access" {
   name        = "AllowGitHubActionsEcrAccess"
-  description = "Allows GitHub Actions to push and delete application images in the shared registry"
+  description = "Allows GitHub Actions to push, sign and delete application images in the shared registry"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -59,7 +59,11 @@ resource "aws_iam_policy" "allow_ecr_access" {
           "ecr:CompleteLayerUpload",
           "ecr:PutImage",
           "ecr:BatchDeleteImage",
-          "ecr:ListImages"
+          "ecr:ListImages",
+          # Cosign reads the pushed image's manifest to sign it, and stores the signature
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:DescribeImages"
         ]
         Resource = aws_ecr_repository.artifacts.arn
       }

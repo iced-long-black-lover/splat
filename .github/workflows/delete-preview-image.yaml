@@ -1,0 +1,105 @@
+name: Delete preview images
+
+# Called by every app repo when a PR closes or merges, and runs in the context of that repo
+on:
+  workflow_call:
+
+env:
+  AWS_REGION: ap-southeast-2
+  AWS_ACCOUNT_ID: "418272797740"
+  ECR_REPOSITORY: ssdp-factory-artifacts-registry
+
+jobs:
+  delete-images:
+    runs-on: ubuntu-latest
+
+    # Only PRs that ever produced an image
+    if: contains(github.event.pull_request.labels.*.name, 'preview')
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/github-actions
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Delete every image this PR pushed, and its signatures
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          APP_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+
+          prefix="${APP_NAME}-pr-${PR_NUMBER}-"
+          echo "Searching ${ECR_REPOSITORY} for tags starting with ${prefix}"
+
+          # Make sure to fail loudly when list failed
+          if ! all=$(aws ecr list-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --filter tagStatus=TAGGED \
+            --query "imageIds" \
+            --output json 2>&1); then
+            echo "::error::Could not list images in ${ECR_REPOSITORY}"
+            echo "$all"
+            exit 1
+          fi
+
+          # The PR's tags, plus the tags Cosign may store a signature under: sha256-<image digest>
+          mapfile -t tags < <(jq -r --arg prefix "$prefix" '
+            [.[] | select(.imageTag | startswith($prefix)) | .imageDigest | sub(":"; "-")] as $sigs
+            | .[] | .imageTag as $tag
+            | select(($tag | startswith($prefix)) or any($sigs[]; . as $s | $tag | startswith($s)))
+            | $tag' <<<"$all" | sort -u)
+
+          if [ ${#tags[@]} -eq 0 ]; then
+            echo "No images found for PR #${PR_NUMBER} - nothing to delete"
+            exit 0
+          fi
+
+          ids=()
+          for tag in "${tags[@]}"; do
+            ids+=("imageTag=${tag}")
+          done
+
+          batches=$(( (${#ids[@]} + 99) / 100 ))
+          echo "Deleting ${#ids[@]} tag(s) in ${batches} batch(es)"
+
+          deleted_total=0
+          failed_total=0
+          deleted_tags=()
+
+          for ((i = 0; i < ${#ids[@]}; i += 100)); do
+            batch=$(( i / 100 + 1 ))
+            slice=("${ids[@]:i:100}")
+            echo "::group::Batch ${batch}/${batches} - ${#slice[@]} tag(s)"
+
+            result=$(aws ecr batch-delete-image \
+              --repository-name "$ECR_REPOSITORY" \
+              --image-ids "${slice[@]}" \
+              --output json)
+
+            deleted=$(jq -r '(.imageIds // []) | length' <<<"$result")
+            failed=$(jq -r '(.failures // []) | length' <<<"$result")
+
+            mapfile -t -O "${#deleted_tags[@]}" deleted_tags < <(jq -r '(.imageIds // [])[].imageTag' <<<"$result")
+
+            jq -r '(.imageIds // [])[] | "  deleted  \(.imageTag)"' <<<"$result"
+            jq -r '(.failures // [])[] | "  failed   \(.imageId.imageTag) (\(.failureCode))"' <<<"$result"
+
+            echo "Batch ${batch}: ${deleted} deleted, ${failed} failed"
+            echo "::endgroup::"
+
+            deleted_total=$(( deleted_total + deleted ))
+            failed_total=$(( failed_total + failed ))
+          done
+
+          echo "PR #${PR_NUMBER}: ${deleted_total} image(s) deleted, ${failed_total} failed"
+
+          if [ ${#deleted_tags[@]} -gt 0 ]; then
+            echo "Deleted tags:"
+            printf '  %s\n' "${deleted_tags[@]}"
+          fi
