@@ -34,7 +34,7 @@ module "cluster" {
   subnet_ids            = module.foundation.private_subnet_ids
   management_account_id = local.management_account_id
 
-  node_count = { min = 1, max = 1, desired = 1 }
+  node_count = { min = 2, max = 2, desired = 2 }
 
   private_endpoint = true
   vpc_id           = module.foundation.vpc_id
