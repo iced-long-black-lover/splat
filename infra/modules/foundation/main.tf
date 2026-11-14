@@ -103,6 +103,17 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private[each.key].id
 }
 
+data "aws_region" "current" {}
+
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.this.id
+  service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = concat([aws_route_table.public.id], [for rt in aws_route_table.private : rt.id])
+
+  tags = merge(var.tags, { Name = "${var.name}-s3" })
+}
+
 # ------------------------------------ EKS Cluster Role ------------------------------------
 
 resource "aws_iam_role" "eks_cluster" {
