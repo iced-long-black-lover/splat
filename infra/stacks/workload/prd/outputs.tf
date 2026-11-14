@@ -39,6 +39,8 @@ output "addon_settings" {
     dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
     external_dns_role_arn = module.dns_irsa.external_dns_role_arn
     cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
+    karpenter_role_arn    = module.karpenter.controller_role_arn
+    cluster_name          = module.cluster.cluster_name
 
     # Must differ from every other external-dns writing to the zone
     txt_owner_id = "ssdp-workload-${local.env}"

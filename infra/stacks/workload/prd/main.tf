@@ -68,3 +68,16 @@ module "bastion" {
   cluster_arn     = module.cluster.cluster_arn
   cluster_version = module.cluster.cluster_version
 }
+
+# ------------------------------------ Karpenter ------------------------------------
+
+module "karpenter" {
+  source = "../../../modules/karpenter"
+
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  cluster_name      = module.cluster.cluster_name
+  cluster_arn       = module.cluster.cluster_arn
+  node_role_arn     = module.cluster.node_role_arn
+}
