@@ -42,3 +42,8 @@ output "cluster_admin_role_arn" {
   description = "ARN of the role to assume for cluster admin access"
   value       = aws_iam_role.cluster_admin.arn
 }
+
+output "node_role_arn" {
+  description = "IAM role of the cluster's nodes. Karpenter gives it to the nodes it launches, so they join through the same access entry."
+  value       = aws_iam_role.eks_node.arn
+}
