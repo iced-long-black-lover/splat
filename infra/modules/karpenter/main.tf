@@ -2,6 +2,13 @@ locals {
   namespace       = "karpenter"
   service_account = "karpenter"
   region          = data.aws_region.current.region
+
+  interruption_events = {
+    scheduled-change  = { source = "aws.health", detail_type = "AWS Health Event" }
+    spot-interruption = { source = "aws.ec2", detail_type = "EC2 Spot Instance Interruption Warning" }
+    rebalance         = { source = "aws.ec2", detail_type = "EC2 Instance Rebalance Recommendation" }
+    instance-state    = { source = "aws.ec2", detail_type = "EC2 Instance State-change Notification" }
+  }
 }
 
 data "aws_region" "current" {}
@@ -307,4 +314,73 @@ data "aws_iam_policy_document" "karpenter" {
     actions   = ["eks:DescribeCluster"]
     resources = [var.cluster_arn]
   }
+
+  # Read interruption events, so Karpenter can drain a node before AWS stops it
+  statement {
+    sid       = "AllowInterruptionQueueActions"
+    actions   = ["sqs:DeleteMessage", "sqs:GetQueueUrl", "sqs:ReceiveMessage"]
+    resources = [aws_sqs_queue.interruption.arn]
+  }
+}
+
+# Receives the EC2 and AWS Health events that warn a node will stop, such as a Spot interruption
+resource "aws_sqs_queue" "interruption" {
+  name                      = "${var.name}-karpenter-interruption"
+  message_retention_seconds = 300 # Events older than this are too late to act on
+  sqs_managed_sse_enabled   = true
+}
+
+# Lets EventBridge send events to the queue, over TLS only
+resource "aws_sqs_queue_policy" "interruption" {
+  queue_url = aws_sqs_queue.interruption.id
+  policy    = data.aws_iam_policy_document.interruption_queue.json
+}
+
+data "aws_iam_policy_document" "interruption_queue" {
+  statement {
+    sid       = "AllowEventBridge"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.interruption.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com", "sqs.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "DenyHTTP"
+    effect    = "Deny"
+    actions   = ["sqs:*"]
+    resources = [aws_sqs_queue.interruption.arn]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+# Sends each kind of interruption event in this account and region to the queue
+resource "aws_cloudwatch_event_rule" "interruption" {
+  for_each = local.interruption_events
+
+  name = "${var.name}-karpenter-${each.key}"
+  event_pattern = jsonencode({
+    source        = [each.value.source]
+    "detail-type" = [each.value.detail_type]
+  })
+}
+
+resource "aws_cloudwatch_event_target" "interruption" {
+  for_each = local.interruption_events
+
+  rule = aws_cloudwatch_event_rule.interruption[each.key].name
+  arn  = aws_sqs_queue.interruption.arn
 }
