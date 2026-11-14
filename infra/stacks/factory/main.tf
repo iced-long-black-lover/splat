@@ -67,6 +67,7 @@ module "argocd" {
     name   = "factory"
     labels = local.addon_labels.factory
     annotations = {
+      "ssdp.io/env"                       = "factory"
       "ssdp.io/kargo-controller-role-arn" = module.kargo.controller_role_arn
     }
   }
