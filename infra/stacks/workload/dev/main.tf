@@ -16,7 +16,11 @@ data "terraform_remote_state" "shared" {
 module "foundation" {
   source = "../../../modules/foundation"
 
-  name = local.project.id
+  name                         = local.project.id
+  vpc_cidr                     = local.vpc_cidr
+  vpc_public_subnets_cidr_map  = local.public_subnets
+  vpc_private_subnets_cidr_map = local.private_subnets
+
   tags = local.tags
 }
 
