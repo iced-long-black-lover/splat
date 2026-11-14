@@ -81,3 +81,14 @@ module "karpenter" {
   cluster_arn       = module.cluster.cluster_arn
   node_role_arn     = module.cluster.node_role_arn
 }
+
+# ------------------------------------ Kyverno ------------------------------------
+
+module "kyverno" {
+  source = "../../../modules/kyverno"
+
+  name               = local.project.id
+  oidc_provider_arn  = module.cluster.oidc_provider_arn
+  oidc_issuer        = module.cluster.oidc_issuer
+  ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
+}
