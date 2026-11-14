@@ -8,6 +8,11 @@ output "ecr_repository_arn" {
   value       = aws_ecr_repository.artifacts.arn
 }
 
+output "backstage_repository_url" {
+  description = "Registry URL the Backstage repo's CI pushes the Backstage image to"
+  value       = aws_ecr_repository.backstage.repository_url
+}
+
 output "ssdp_hosted_zone_id" {
   description = "Zone that preview and dev hostnames are created in"
   value       = aws_route53_zone.ssdp.zone_id

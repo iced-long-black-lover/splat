@@ -65,7 +65,7 @@ resource "aws_iam_policy" "allow_ecr_access" {
           "ecr:GetDownloadUrlForLayer",
           "ecr:DescribeImages"
         ]
-        Resource = aws_ecr_repository.artifacts.arn
+        Resource = [aws_ecr_repository.artifacts.arn, aws_ecr_repository.backstage.arn]
       }
     ]
   })
@@ -81,6 +81,17 @@ resource "aws_iam_role_policy_attachment" "github_actions_ecr" {
 
 resource "aws_ecr_repository" "artifacts" {
   name                 = "${local.project.id}-artifacts-registry"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = merge(local.tags)
+}
+
+resource "aws_ecr_repository" "backstage" {
+  name                 = "${local.project.id}-backstage"
   image_tag_mutability = "MUTABLE"
 
   image_scanning_configuration {
