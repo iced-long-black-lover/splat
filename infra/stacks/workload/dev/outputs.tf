@@ -38,6 +38,8 @@ output "addon_settings" {
     cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
     karpenter_role_arn    = module.karpenter.controller_role_arn
     cluster_name          = module.cluster.cluster_name
+    node_role_arn         = module.cluster.node_role_arn
+    env                   = local.env
 
     # Must differ from every other external-dns writing to the preview zone, or two
     # instances will treat each other's records as unowned
