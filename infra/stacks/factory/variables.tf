@@ -3,8 +3,8 @@ locals {
 
   addons = {
     factory = ["cert-manager", "kargo"]
-    dev     = ["cert-manager", "cert-issuer", "external-dns", "preview-ingress", "dev-ingress", "kyverno", "preview-quotas"]
-    prd     = ["cert-manager", "cert-issuer", "external-dns", "prd-ingress"]
+    dev     = ["cert-manager", "cert-issuer", "external-dns", "preview-ingress", "dev-ingress", "kyverno", "preview-quotas", "karpenter", "karpenter-nodes"]
+    prd     = ["cert-manager", "cert-issuer", "external-dns", "prd-ingress", "karpenter", "karpenter-nodes"]
   }
   addon_labels = {
     for kind, names in local.addons : kind => { for name in names : "addons.ssdp.io/${name}" => "enabled" }
