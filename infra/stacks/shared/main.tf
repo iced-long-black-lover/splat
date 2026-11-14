@@ -147,7 +147,7 @@ resource "aws_route53_record" "ssdp_delegation" {
 
 # One role per workload environment, so a cluster can only change its own records
 resource "aws_iam_role" "workload_dns" {
-  for_each = local.workload_account_ids
+  for_each = local.dns_account_ids
 
   name = "${local.project.id}-workload-${each.key}-dns-role"
 
@@ -164,7 +164,7 @@ resource "aws_iam_role" "workload_dns" {
 }
 
 resource "aws_iam_role_policy" "workload_dns" {
-  for_each = local.workload_account_ids
+  for_each = local.dns_account_ids
 
   name = "dns"
   role = aws_iam_role.workload_dns[each.key].id

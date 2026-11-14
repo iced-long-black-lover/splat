@@ -44,7 +44,7 @@ module "cluster" {
   cluster_role_arn = local.cluster_role_arn
   subnet_ids       = local.subnet_ids
 
-  node_count = { min = 1, max = 1, desired = 1 }
+  node_count = { min = 2, max = 2, desired = 2 }
 }
 
 # ------------------------------------ ArgoCD ------------------------------------
@@ -69,6 +69,16 @@ module "argocd" {
     annotations = {
       "ssdp.io/env"                       = "factory"
       "ssdp.io/kargo-controller-role-arn" = module.kargo.controller_role_arn
+      "ssdp.io/cluster-name"              = module.cluster.cluster_name
+      "ssdp.io/region"                    = "ap-southeast-2"
+      "ssdp.io/zone-domain"               = "ssdp.tkpham.com"
+      "ssdp.io/platform-domain"           = "platform.ssdp.tkpham.com"
+      "ssdp.io/hosted-zone-id"            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
+      "ssdp.io/dns-role-arn"              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
+      "ssdp.io/external-dns-role-arn"     = module.dns_irsa.external_dns_role_arn
+      "ssdp.io/cert-manager-role-arn"     = module.dns_irsa.cert_manager_role_arn
+      "ssdp.io/txt-owner-id"              = "ssdp-factory"
+      "ssdp.io/external-secrets-role-arn" = module.external_secrets.controller_role_arn
     }
   }
 
@@ -136,4 +146,24 @@ resource "aws_route" "prd_to_factory" {
   route_table_id            = each.value
   destination_cidr_block    = module.foundation.vpc_cidr
   vpc_peering_connection_id = aws_vpc_peering_connection_accepter.prd[0].id
+}
+
+# ------------------------------------ Platform UIs ------------------------------------
+
+module "dns_irsa" {
+  source = "../../modules/dns-irsa"
+
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
+}
+
+module "external_secrets" {
+  source = "../../modules/external-secrets"
+
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  secret_prefixes   = ["ssdp/factory/"]
 }

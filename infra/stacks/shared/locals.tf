@@ -4,6 +4,10 @@ locals {
     prd = "501430758217"
   }
 
+  dns_account_ids = merge(local.workload_account_ids, {
+    factory = "418272797740"
+  })
+
   zone = "ssdp.tkpham.com"
 
   # Record names each workload environment may change in the zone. prd owns the apex
@@ -15,7 +19,11 @@ locals {
     }
     prd = {
       allow = ["*.${local.zone}"]
-      deny  = ["preview.${local.zone}", "*.preview.${local.zone}", "dev.${local.zone}", "*.dev.${local.zone}"]
+      deny  = ["preview.${local.zone}", "*.preview.${local.zone}", "dev.${local.zone}", "*.dev.${local.zone}", "platform.${local.zone}", "*.platform.${local.zone}"]
+    }
+    factory = {
+      allow = ["*.platform.${local.zone}"]
+      deny  = []
     }
   }
 
