@@ -37,6 +37,7 @@ output "addon_settings" {
     external_dns_role_arn = module.dns_irsa.external_dns_role_arn
     cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
     karpenter_role_arn    = module.karpenter.controller_role_arn
+    karpenter_queue_name  = module.karpenter.interruption_queue_name
     cluster_name          = module.cluster.cluster_name
     node_role_arn         = module.cluster.node_role_arn
     env                   = local.env
