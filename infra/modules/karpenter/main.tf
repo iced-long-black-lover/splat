@@ -2,9 +2,12 @@ locals {
   namespace       = "karpenter"
   service_account = "karpenter"
   region          = data.aws_region.current.region
+  account_id      = data.aws_caller_identity.current.account_id
+  profile_arn     = "arn:aws:iam::${local.account_id}:instance-profile/*"
 
   interruption_events = {
     scheduled-change  = { source = "aws.health", detail_type = "AWS Health Event" }
+    reservation-end   = { source = "aws.ec2", detail_type = "EC2 Capacity Reservation Instance Interruption Warning" }
     spot-interruption = { source = "aws.ec2", detail_type = "EC2 Spot Instance Interruption Warning" }
     rebalance         = { source = "aws.ec2", detail_type = "EC2 Instance Rebalance Recommendation" }
     instance-state    = { source = "aws.ec2", detail_type = "EC2 Instance State-change Notification" }
@@ -12,6 +15,7 @@ locals {
 }
 
 data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
 
 # IRSA for the Karpenter controller pod
 resource "aws_iam_role" "karpenter" {
@@ -61,6 +65,7 @@ data "aws_iam_policy_document" "karpenter" {
       "arn:aws:ec2:${local.region}:*:security-group/*",
       "arn:aws:ec2:${local.region}:*:subnet/*",
       "arn:aws:ec2:${local.region}:*:capacity-reservation/*",
+      "arn:aws:ec2:${local.region}:*:placement-group/*",
     ]
   }
 
@@ -200,13 +205,14 @@ data "aws_iam_policy_document" "karpenter" {
   statement {
     sid = "AllowRegionalReadActions"
     actions = [
-      "ec2:DescribeAvailabilityZones",
       "ec2:DescribeCapacityReservations",
       "ec2:DescribeImages",
       "ec2:DescribeInstances",
+      "ec2:DescribeInstanceStatus",
       "ec2:DescribeInstanceTypeOfferings",
       "ec2:DescribeInstanceTypes",
       "ec2:DescribeLaunchTemplates",
+      "ec2:DescribePlacementGroups",
       "ec2:DescribeSecurityGroups",
       "ec2:DescribeSpotPriceHistory",
       "ec2:DescribeSubnets",
@@ -250,8 +256,8 @@ data "aws_iam_policy_document" "karpenter" {
   # Create the instance profile that carries the node role, tagged for this cluster
   statement {
     sid       = "AllowScopedInstanceProfileCreationActions"
-    actions   = ["iam:CreateInstanceProfile", "iam:TagInstanceProfile"]
-    resources = ["arn:aws:iam::*:instance-profile/*"]
+    actions   = ["iam:CreateInstanceProfile"]
+    resources = [local.profile_arn]
 
     condition {
       test     = "StringEquals"
@@ -275,6 +281,49 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
+  # Tag only instance profiles that already belong to this cluster, with this cluster's tags
+  statement {
+    sid       = "AllowScopedInstanceProfileTagActions"
+    actions   = ["iam:TagInstanceProfile"]
+    resources = [local.profile_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/kubernetes.io/cluster/${var.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/topology.kubernetes.io/region"
+      values   = [local.region]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/kubernetes.io/cluster/${var.cluster_name}"
+      values   = ["owned"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = [var.cluster_name]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/topology.kubernetes.io/region"
+      values   = [local.region]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/karpenter.k8s.aws/ec2nodeclass"
+      values   = ["*"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/karpenter.k8s.aws/ec2nodeclass"
+      values   = ["*"]
+    }
+  }
+
   # Change and delete only the instance profiles Karpenter created for this cluster
   statement {
     sid = "AllowScopedInstanceProfileActions"
@@ -283,7 +332,7 @@ data "aws_iam_policy_document" "karpenter" {
       "iam:RemoveRoleFromInstanceProfile",
       "iam:DeleteInstanceProfile",
     ]
-    resources = ["arn:aws:iam::*:instance-profile/*"]
+    resources = [local.profile_arn]
 
     condition {
       test     = "StringEquals"
@@ -303,9 +352,15 @@ data "aws_iam_policy_document" "karpenter" {
   }
 
   statement {
-    sid       = "AllowInstanceProfileReadActions"
-    actions   = ["iam:GetInstanceProfile", "iam:ListInstanceProfiles"]
+    sid       = "AllowUnscopedInstanceProfileListAction"
+    actions   = ["iam:ListInstanceProfiles"]
     resources = ["*"]
+  }
+
+  statement {
+    sid       = "AllowInstanceProfileReadActions"
+    actions   = ["iam:GetInstanceProfile"]
+    resources = [local.profile_arn]
   }
 
   # Find the API server endpoint, which new nodes need to join the cluster
@@ -313,6 +368,19 @@ data "aws_iam_policy_document" "karpenter" {
     sid       = "AllowAPIServerEndpointDiscovery"
     actions   = ["eks:DescribeCluster"]
     resources = [var.cluster_arn]
+  }
+
+  # Check whether AWS has moved traffic away from a zone, so Karpenter avoids launching there
+  statement {
+    sid       = "AllowZonalShiftStatusReadOnly"
+    actions   = ["arc-zonal-shift:GetManagedResource"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "arc-zonal-shift:ResourceIdentifier"
+      values   = [var.cluster_arn]
+    }
   }
 
   # Read interruption events, so Karpenter can drain a node before AWS stops it
