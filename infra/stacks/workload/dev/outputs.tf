@@ -28,20 +28,21 @@ output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
     # Each gets its own gateway listener and wildcard certificate
-    preview_domain        = "preview.ssdp.tkpham.com"
-    dev_domain            = "dev.ssdp.tkpham.com"
-    zone_domain           = "ssdp.tkpham.com"
-    region                = local.region
-    hosted_zone_id        = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
-    dns_role_arn          = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
-    external_dns_role_arn = module.dns_irsa.external_dns_role_arn
-    cert_manager_role_arn = module.dns_irsa.cert_manager_role_arn
-    karpenter_role_arn    = module.karpenter.controller_role_arn
-    karpenter_queue_name  = module.karpenter.interruption_queue_name
-    kyverno_role_arn      = module.kyverno.admission_controller_role_arn
-    cluster_name          = module.cluster.cluster_name
-    node_role_arn         = module.cluster.node_role_arn
-    env                   = local.env
+    preview_domain            = "preview.ssdp.tkpham.com"
+    dev_domain                = "dev.ssdp.tkpham.com"
+    zone_domain               = "ssdp.tkpham.com"
+    region                    = local.region
+    hosted_zone_id            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
+    dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
+    external_dns_role_arn     = module.dns_irsa.external_dns_role_arn
+    cert_manager_role_arn     = module.dns_irsa.cert_manager_role_arn
+    karpenter_role_arn        = module.karpenter.controller_role_arn
+    karpenter_queue_name      = module.karpenter.interruption_queue_name
+    kyverno_role_arn          = module.kyverno.admission_controller_role_arn
+    external_secrets_role_arn = module.external_secrets.controller_role_arn
+    cluster_name              = module.cluster.cluster_name
+    node_role_arn             = module.cluster.node_role_arn
+    env                       = local.env
 
     # Must differ from every other external-dns writing to the preview zone, or two
     # instances will treat each other's records as unowned

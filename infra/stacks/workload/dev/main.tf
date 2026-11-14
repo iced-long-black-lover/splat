@@ -69,3 +69,14 @@ module "kyverno" {
   oidc_issuer        = module.cluster.oidc_issuer
   ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
 }
+
+# ------------------------------------ External Secrets ------------------------------------
+
+module "external_secrets" {
+  source = "../../../modules/external-secrets"
+
+  name              = local.project.id
+  oidc_provider_arn = module.cluster.oidc_provider_arn
+  oidc_issuer       = module.cluster.oidc_issuer
+  secret_prefixes   = ["ssdp/${local.env}/", "ssdp/preview/"]
+}
