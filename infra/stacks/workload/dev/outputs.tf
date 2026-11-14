@@ -27,7 +27,7 @@ output "kubeconfig_command" {
 output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
-    # Each gets its own ingress controller and wildcard certificate
+    # Each gets its own gateway listener and wildcard certificate
     preview_domain        = "preview.ssdp.tkpham.com"
     dev_domain            = "dev.ssdp.tkpham.com"
     zone_domain           = "ssdp.tkpham.com"
