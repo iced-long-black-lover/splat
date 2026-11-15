@@ -2,7 +2,7 @@ locals {
   workload_envs = toset(["dev", "prd"])
 
   addons = {
-    factory = ["cert-manager", "cert-issuer", "external-dns", "envoy-gateway", "gateway", "external-secrets", "kargo"]
+    factory = ["cert-manager", "cert-issuer", "external-dns", "envoy-gateway", "gateway", "external-secrets", "kargo", "backstage"]
     dev     = ["cert-manager", "cert-issuer", "external-dns", "envoy-gateway", "gateway", "kyverno", "kyverno-policies", "karpenter", "karpenter-nodes", "metrics-server", "external-secrets", "k8s-monitoring"]
     prd     = ["cert-manager", "cert-issuer", "external-dns", "envoy-gateway", "gateway", "kyverno", "kyverno-policies", "karpenter", "karpenter-nodes", "metrics-server", "external-secrets", "k8s-monitoring"]
   }
