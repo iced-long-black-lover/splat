@@ -53,7 +53,6 @@ module "dns" {
   dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
 }
 
-
 # ------------------------------------ Bastion ------------------------------------
 
 module "bastion" {

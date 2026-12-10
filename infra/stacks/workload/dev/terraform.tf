@@ -23,6 +23,5 @@ provider "aws" {
   region  = local.region
   profile = local.profile
 
-  # Refuse to run if the profile resolves to any other account
   allowed_account_ids = [local.account_id]
 }

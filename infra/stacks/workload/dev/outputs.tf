@@ -23,11 +23,9 @@ output "kubeconfig_command" {
   value       = "aws eks update-kubeconfig --region ${local.region} --name ${module.cluster.cluster_name} --role-arn ${module.cluster.cluster_admin_role_arn} --profile ${local.profile}"
 }
 
-# Read by the factory, which puts these as annotations on this cluster's ArgoCD registration
 output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
-    # Each gets its own gateway listener and wildcard certificate
     preview_domain            = "preview.ssdp.tkpham.com"
     dev_domain                = "dev.ssdp.tkpham.com"
     zone_domain               = "ssdp.tkpham.com"
@@ -44,8 +42,6 @@ output "addon_settings" {
     node_role_arn             = module.cluster.node_role_arn
     env                       = local.env
 
-    # Must differ from every other external-dns writing to the preview zone, or two
-    # instances will treat each other's records as unowned
     txt_owner_id = "ssdp-workload-${local.env}"
   }
 }

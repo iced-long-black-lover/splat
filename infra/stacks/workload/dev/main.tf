@@ -33,10 +33,8 @@ module "cluster" {
   subnet_ids            = module.network.private_subnet_ids
   management_account_id = local.management_account_id
 
-  //! Always use one node, we are poor
   node_count = { min = 1, max = 1, desired = 1 }
 }
-
 
 # ------------------------------------ DNS ------------------------------------
 

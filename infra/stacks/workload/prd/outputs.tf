@@ -28,7 +28,6 @@ output "cluster_admin_role_arn" {
   value       = module.cluster.cluster_admin_role_arn
 }
 
-# Read by the factory, which puts these as annotations on this cluster's ArgoCD registration
 output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
@@ -47,12 +46,10 @@ output "addon_settings" {
     node_role_arn             = module.cluster.node_role_arn
     env                       = local.env
 
-    # Must differ from every other external-dns writing to the zone
     txt_owner_id = "ssdp-workload-${local.env}"
   }
 }
 
-# Read by the factory, which peers its VPC with this one
 output "vpc" {
   description = "VPC of the cluster, and its private route tables, for the factory's peering"
   value = {
