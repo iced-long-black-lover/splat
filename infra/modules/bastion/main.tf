@@ -1,5 +1,3 @@
-# Bastion host to connect from local host to k8s cluster's private network.
-
 data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
@@ -20,13 +18,11 @@ resource "aws_iam_role" "bastion" {
   })
 }
 
-# Lets SSM Session Manager reach the instance
 resource "aws_iam_role_policy_attachment" "ssm" {
   role       = aws_iam_role.bastion.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Lets the bastion build a kubeconfig for the cluster
 resource "aws_iam_role_policy" "describe_cluster" {
   name = "DescribeCluster"
   role = aws_iam_role.bastion.id
@@ -79,7 +75,7 @@ resource "aws_security_group" "bastion" {
 resource "aws_vpc_security_group_egress_rule" "bastion_all" {
   security_group_id = aws_security_group.bastion.id
   description       = "SSM, the EKS API and package downloads"
-  ip_protocol       = "-1" # All protocol 
+  ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
 
@@ -91,14 +87,13 @@ resource "aws_instance" "bastion" {
   vpc_security_group_ids = [aws_security_group.bastion.id]
 
   metadata_options {
-    http_tokens = "required" # IMDSv2 only
+    http_tokens = "required"
   }
 
   root_block_device {
     encrypted = true
   }
 
-  # Installs kubectl matching the cluster version and a shared kubeconfig for it
   user_data_replace_on_change = true
   user_data                   = <<-EOT
     #!/bin/bash
@@ -111,7 +106,6 @@ resource "aws_instance" "bastion" {
     aws eks update-kubeconfig --region ${var.region} --name ${var.cluster_name} --kubeconfig /etc/kubeconfig
     chmod 644 /etc/kubeconfig
 
-    # Session Manager shells skip login profiles, so point kubectl at the kubeconfig directly
     cat > /usr/local/bin/kubectl <<'WRAPPER'
     #!/bin/sh
     export KUBECONFIG="$${KUBECONFIG:-/etc/kubeconfig}"
@@ -122,6 +116,5 @@ resource "aws_instance" "bastion" {
 
   tags = { Name = "${var.name}-bastion" }
 
-  # The access entry must exist before anyone uses kubectl from here
   depends_on = [aws_eks_access_policy_association.bastion]
 }

@@ -64,4 +64,5 @@ For more detail on some modules, read their READMEs:
 
 - [network](../infra/modules/network/README.md)
 - [cluster](../infra/modules/cluster/README.md)
+- [bastion](../infra/modules/bastion/README.md)
 - [kargo](../infra/modules/kargo/README.md)
