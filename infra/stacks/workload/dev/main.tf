@@ -11,10 +11,10 @@ data "terraform_remote_state" "shared" {
   }
 }
 
-# ------------------------------------ Foundation ------------------------------------
+# ------------------------------------ Network ------------------------------------
 
-module "foundation" {
-  source = "../../../modules/foundation"
+module "network" {
+  source = "../../../modules/network"
 
   name                         = local.project.id
   vpc_cidr                     = local.vpc_cidr
@@ -30,8 +30,7 @@ module "cluster" {
   source = "../../../modules/cluster"
 
   name                  = local.project.id
-  cluster_role_arn      = module.foundation.cluster_role_arn
-  subnet_ids            = module.foundation.private_subnet_ids
+  subnet_ids            = module.network.private_subnet_ids
   management_account_id = local.management_account_id
 
   //! Always use one node, we are poor

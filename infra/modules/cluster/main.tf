@@ -1,5 +1,29 @@
 # ------------------------------------ EKS Cluster ------------------------------------
 
+resource "aws_iam_role" "eks_cluster" {
+  name = "${var.name}-cluster-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "sts:AssumeRole",
+          "sts:TagSession",
+        ]
+        Effect = "Allow"
+        Principal = {
+          Service = "eks.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "eks_cluster" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+  role       = aws_iam_role.eks_cluster.name
+}
+
 resource "aws_eks_cluster" "this" {
   name = "${var.name}-default-cluster"
 
@@ -8,7 +32,7 @@ resource "aws_eks_cluster" "this" {
     bootstrap_cluster_creator_admin_permissions = true # Set to "true" for convenience only, set to "false" to force IAM users to assume the provisioned cluster admin role 
   }
 
-  role_arn = var.cluster_role_arn
+  role_arn = aws_iam_role.eks_cluster.arn
 
   vpc_config {
     subnet_ids = var.subnet_ids

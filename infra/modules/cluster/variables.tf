@@ -3,11 +3,6 @@ variable "name" {
   type        = string
 }
 
-variable "cluster_role_arn" {
-  description = "Role the EKS control plane runs as"
-  type        = string
-}
-
 variable "subnet_ids" {
   description = "Subnets for the control plane and nodes"
   type        = list(string)

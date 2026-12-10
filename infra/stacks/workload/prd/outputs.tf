@@ -56,8 +56,8 @@ output "addon_settings" {
 output "vpc" {
   description = "VPC of the cluster, and its private route tables, for the factory's peering"
   value = {
-    id                      = module.foundation.vpc_id
-    cidr                    = module.foundation.vpc_cidr
-    private_route_table_ids = module.foundation.private_route_table_ids
+    id                      = module.network.vpc_id
+    cidr                    = module.network.vpc_cidr
+    private_route_table_ids = module.network.private_route_table_ids
   }
 }

@@ -13,11 +13,6 @@ output "private_subnet_ids" {
   value       = values(aws_subnet.private)[*].id
 }
 
-output "cluster_role_arn" {
-  description = "ARN of the EKS control plane role"
-  value       = aws_iam_role.eks_cluster.arn
-}
-
 output "vpc_cidr" {
   description = "CIDR block of the VPC"
   value       = aws_vpc.this.cidr_block

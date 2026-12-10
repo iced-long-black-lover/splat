@@ -28,8 +28,7 @@ locals {
     } if try(state.outputs.cluster_name, null) != null
   }
 
-  subnet_ids       = module.foundation.private_subnet_ids
-  cluster_role_arn = module.foundation.cluster_role_arn
+  subnet_ids = module.network.private_subnet_ids
 
   project = {
     id              = "ssdp-factory"

@@ -1,6 +1,6 @@
-# Foundation
+# Network
 
-This module defines the prerequisite network and the IAM configurations for an EKS cluster.
+This module defines the network that an EKS cluster is deployed into.
 
 ## VPC
 
@@ -43,7 +43,3 @@ Each subnet is associated with a route table that routes its traffic. The privat
 
 > [!TIP]
 > Each route table has a route to an S3 gateway endpoint, so pods pull container image layers (ECR stores them in S3 under the hood) directly through the endpoint instead of through the NAT instances, which reduces cost.
-
-## EKS Cluster Role
-
-This role is used by the EKS control plane to interact with other AWS resources. It has the `AmazonEKSClusterPolicy` managed policy, and its ARN is passed to the cluster module.

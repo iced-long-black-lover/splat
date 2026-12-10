@@ -33,6 +33,6 @@ variable "tags" {
   description = "Tags applied to the network resources"
   type        = map(string)
   default = {
-    "module" : "foundation"
+    "module" : "network"
   }
 }

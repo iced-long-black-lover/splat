@@ -6,6 +6,10 @@ This module defines a bare-bones EKS cluster with supplementary resources, to be
 
 An EKS cluster that is used to install ArgoCD in (when deployed in the factory account) or to deploy applications into (when deployed in workload accounts).
 
+### Cluster Role
+
+A role that the EKS control plane uses to interact with other AWS resources. It has the `AmazonEKSClusterPolicy` managed policy.
+
 ### Security Group (Optional)
 
 A security group is needed when the K8S API server is private. It allows only services within the VPC to connect to the API server.

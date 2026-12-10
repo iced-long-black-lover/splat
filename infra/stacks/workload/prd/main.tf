@@ -11,10 +11,10 @@ data "terraform_remote_state" "shared" {
   }
 }
 
-# ------------------------------------ Foundation ------------------------------------
+# ------------------------------------ Network ------------------------------------
 
-module "foundation" {
-  source = "../../../modules/foundation"
+module "network" {
+  source = "../../../modules/network"
 
   name                         = local.project.id
   vpc_cidr                     = local.vpc_cidr
@@ -30,15 +30,14 @@ module "cluster" {
   source = "../../../modules/cluster"
 
   name                  = local.project.id
-  cluster_role_arn      = module.foundation.cluster_role_arn
-  subnet_ids            = module.foundation.private_subnet_ids
+  subnet_ids            = module.network.private_subnet_ids
   management_account_id = local.management_account_id
 
   node_count = { min = 2, max = 2, desired = 2 }
 
   private_endpoint = true
-  vpc_id           = module.foundation.vpc_id
-  vpc_cidr         = module.foundation.vpc_cidr
+  vpc_id           = module.network.vpc_id
+  vpc_cidr         = module.network.vpc_cidr
 
   api_allowed_cidrs = [local.factory_vpc_cidr]
 }
@@ -62,8 +61,8 @@ module "bastion" {
 
   name            = local.project.id
   region          = local.region
-  vpc_id          = module.foundation.vpc_id
-  subnet_id       = module.foundation.private_subnet_ids[0]
+  vpc_id          = module.network.vpc_id
+  subnet_id       = module.network.private_subnet_ids[0]
   cluster_name    = module.cluster.cluster_name
   cluster_arn     = module.cluster.cluster_arn
   cluster_version = module.cluster.cluster_version

@@ -26,10 +26,10 @@ data "terraform_remote_state" "shared" {
   }
 }
 
-# ------------------------------------ Foundation ------------------------------------
+# ------------------------------------ Network ------------------------------------
 
-module "foundation" {
-  source = "../../modules/foundation"
+module "network" {
+  source = "../../modules/network"
 
   name = local.project.id
   tags = local.tags
@@ -40,9 +40,8 @@ module "foundation" {
 module "cluster" {
   source = "../../modules/cluster"
 
-  name             = local.project.id
-  cluster_role_arn = local.cluster_role_arn
-  subnet_ids       = local.subnet_ids
+  name       = local.project.id
+  subnet_ids = local.subnet_ids
 
   node_count = { min = 2, max = 2, desired = 2 }
 }
@@ -114,7 +113,7 @@ locals {
 resource "aws_vpc_peering_connection" "prd" {
   count = local.prd_vpc == null ? 0 : 1
 
-  vpc_id        = module.foundation.vpc_id
+  vpc_id        = module.network.vpc_id
   peer_vpc_id   = local.prd_vpc.id
   peer_owner_id = "501430758217"
 
@@ -132,7 +131,7 @@ resource "aws_vpc_peering_connection_accepter" "prd" {
 }
 
 resource "aws_route" "factory_to_prd" {
-  for_each = local.prd_vpc == null ? {} : { for i, id in module.foundation.private_route_table_ids : i => id }
+  for_each = local.prd_vpc == null ? {} : { for i, id in module.network.private_route_table_ids : i => id }
 
   route_table_id            = each.value
   destination_cidr_block    = local.prd_vpc.cidr
@@ -144,7 +143,7 @@ resource "aws_route" "prd_to_factory" {
   provider = aws.prd
 
   route_table_id            = each.value
-  destination_cidr_block    = module.foundation.vpc_cidr
+  destination_cidr_block    = module.network.vpc_cidr
   vpc_peering_connection_id = aws_vpc_peering_connection_accepter.prd[0].id
 }
 

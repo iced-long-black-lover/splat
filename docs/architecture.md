@@ -45,15 +45,15 @@ ArgoCD syncs the GitOps repo. A change merged to `main` in that repo gets to the
 infra/
   stacks/
     shared/               # ECR, GitHub Actions role, preview DNS zone, cross-account DNS role
-    factory/              # foundation, EKS cluster, ArgoCD, Kargo, root app, workload cluster registration
-    workload/dev/         # foundation, EKS cluster with the ArgoCD deploy role, preview add-on roles
-    workload/prd/         # foundation with its own CIDRs, private EKS cluster, bastion - no previews
+    factory/              # network, EKS cluster, ArgoCD, Kargo, root app, workload cluster registration
+    workload/dev/         # network, EKS cluster with the ArgoCD deploy role, preview add-on roles
+    workload/prd/         # network with its own CIDRs, private EKS cluster, bastion - no previews
   modules/
-    foundation/           # VPC, public and private subnets, NAT instances and cluster role
+    network/              # VPC, public and private subnets, NAT instances and S3 endpoint
     bastion/              # SSM-only bastion for reaching a private cluster API
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     kargo/                # Kargo namespace, admin secret and controller IRSA role
-    cluster/              # cluster, node group, OIDC provider, admin role, optional ArgoCD deploy role
+    cluster/              # cluster and its control plane role, node group, OIDC provider, admin role, optional ArgoCD deploy role
     dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from the GitOps repo
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 docs/                     # guides and design docs
@@ -62,6 +62,6 @@ docs/assets/              # architecture diagrams (draw.io)
 
 For more detail on some modules, read their READMEs:
 
-- [foundation](../infra/modules/foundation/README.md)
+- [network](../infra/modules/network/README.md)
 - [cluster](../infra/modules/cluster/README.md)
 - [kargo](../infra/modules/kargo/README.md)
