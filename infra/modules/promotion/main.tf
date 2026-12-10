@@ -20,7 +20,6 @@ resource "random_password" "token_signing_key" {
   special = false
 }
 
-# Read by the Kargo chart through api.secret.name
 resource "kubernetes_secret_v1" "api" {
   metadata {
     name      = "kargo-api"
@@ -35,8 +34,6 @@ resource "kubernetes_secret_v1" "api" {
 
 # ------------------------------------ Git credentials ------------------------------------
 
-# Kargo looks up credentials in each Project's namespace, then in this shared one, so every
-# generated Project can use them. The chart is told not to create it, since Terraform must.
 resource "kubernetes_namespace_v1" "shared_resources" {
   metadata {
     name = "kargo-shared-resources"
@@ -62,9 +59,6 @@ resource "kubernetes_secret_v1" "github" {
 
 # ------------------------------------ Controller IRSA ------------------------------------
 
-# Lets the Kargo controller discover new images in ECR. All Projects share this one role, so
-# there are no per-Project roles. Kargo always tries to assume kargo-project-<project> first.
-# This role has no sts:AssumeRole permission, so AWS denies that, and Kargo uses this role.
 resource "aws_iam_role" "controller" {
   name               = "${var.name}-kargo-controller"
   assume_role_policy = data.aws_iam_policy_document.controller_assume_role.json

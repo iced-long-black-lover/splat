@@ -67,7 +67,7 @@ module "gitops" {
     labels = local.addon_labels.factory
     annotations = {
       "ssdp.io/env"                       = "factory"
-      "ssdp.io/kargo-controller-role-arn" = module.kargo.controller_role_arn
+      "ssdp.io/kargo-controller-role-arn" = module.promotion.controller_role_arn
       "ssdp.io/cluster-name"              = module.cluster.cluster_name
       "ssdp.io/region"                    = "ap-southeast-2"
       "ssdp.io/zone-domain"               = "ssdp.tkpham.com"
@@ -85,10 +85,10 @@ module "gitops" {
   depends_on = [module.cluster]
 }
 
-# ------------------------------------ Kargo ------------------------------------
+# ------------------------------------ Promotion ------------------------------------
 
-module "kargo" {
-  source = "../../modules/kargo"
+module "promotion" {
+  source = "../../modules/promotion"
 
   name               = local.project.id
   oidc_provider_arn  = module.cluster.oidc_provider_arn

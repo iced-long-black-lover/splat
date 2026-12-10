@@ -17,11 +17,11 @@ output "kubeconfig_command" {
 
 output "kargo_admin_password" {
   description = "Password of the Kargo admin account"
-  value       = module.kargo.admin_password
+  value       = module.promotion.admin_password
   sensitive   = true
 }
 
 output "kargo_controller_role_arn" {
   description = "Role the Kargo controller runs as"
-  value       = module.kargo.controller_role_arn
+  value       = module.promotion.controller_role_arn
 }

@@ -53,7 +53,7 @@ infra/
     bastion/              # SSM-only bastion for reaching a private cluster API
     node-autoscaling/     # Karpenter controller role, interruption queue and event rules
     gitops/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
-    kargo/                # Kargo namespace, admin secret and controller IRSA role
+    promotion/            # Kargo namespace, admin secret, git credential and controller IRSA role
     cluster/              # cluster and its control plane role, node group, OIDC provider, admin role, optional ArgoCD deploy role
     dns/                  # IRSA roles that let external-dns and cert-manager change DNS records
     policy/               # IRSA role that lets Kyverno read image signatures from ECR
@@ -73,4 +73,4 @@ For more detail on some modules, read their READMEs:
 - [node-autoscaling](../infra/modules/node-autoscaling/README.md)
 - [policy](../infra/modules/policy/README.md)
 - [secrets](../infra/modules/secrets/README.md)
-- [kargo](../infra/modules/kargo/README.md)
+- [promotion](../infra/modules/promotion/README.md)
