@@ -55,7 +55,7 @@ infra/
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     kargo/                # Kargo namespace, admin secret and controller IRSA role
     cluster/              # cluster and its control plane role, node group, OIDC provider, admin role, optional ArgoCD deploy role
-    dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from the GitOps repo
+    dns/                  # IRSA roles that let external-dns and cert-manager change DNS records
     policy/               # IRSA role that lets Kyverno read image signatures from ECR
     secrets/              # IRSA role that lets External Secrets Operator read Secrets Manager
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
@@ -67,6 +67,7 @@ For more detail on some modules, read their READMEs:
 
 - [network](../infra/modules/network/README.md)
 - [cluster](../infra/modules/cluster/README.md)
+- [dns](../infra/modules/dns/README.md)
 - [bastion](../infra/modules/bastion/README.md)
 - [node-autoscaling](../infra/modules/node-autoscaling/README.md)
 - [policy](../infra/modules/policy/README.md)

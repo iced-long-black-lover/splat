@@ -74,8 +74,8 @@ module "argocd" {
       "ssdp.io/platform-domain"           = "platform.ssdp.tkpham.com"
       "ssdp.io/hosted-zone-id"            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
       "ssdp.io/dns-role-arn"              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
-      "ssdp.io/external-dns-role-arn"     = module.dns_irsa.external_dns_role_arn
-      "ssdp.io/cert-manager-role-arn"     = module.dns_irsa.cert_manager_role_arn
+      "ssdp.io/external-dns-role-arn"     = module.dns.external_dns_role_arn
+      "ssdp.io/cert-manager-role-arn"     = module.dns.cert_manager_role_arn
       "ssdp.io/txt-owner-id"              = "ssdp-factory"
       "ssdp.io/external-secrets-role-arn" = module.secrets.controller_role_arn
     }
@@ -149,8 +149,8 @@ resource "aws_route" "prd_to_factory" {
 
 # ------------------------------------ Platform UIs ------------------------------------
 
-module "dns_irsa" {
-  source = "../../modules/dns-irsa"
+module "dns" {
+  source = "../../modules/dns"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn

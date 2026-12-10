@@ -34,8 +34,8 @@ output "addon_settings" {
     region                    = local.region
     hosted_zone_id            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
     dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
-    external_dns_role_arn     = module.dns_irsa.external_dns_role_arn
-    cert_manager_role_arn     = module.dns_irsa.cert_manager_role_arn
+    external_dns_role_arn     = module.dns.external_dns_role_arn
+    cert_manager_role_arn     = module.dns.cert_manager_role_arn
     karpenter_role_arn        = module.node_autoscaling.controller_role_arn
     karpenter_queue_name      = module.node_autoscaling.interruption_queue_name
     kyverno_role_arn          = module.policy.admission_controller_role_arn

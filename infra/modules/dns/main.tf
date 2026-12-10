@@ -1,18 +1,10 @@
-# AWS identities the DNS add-ons need on a workload cluster. ArgoCD installs the add-ons
-# themselves (cert-manager and external-dns) from the GitOps repo, and reads these roles
-# from the cluster's ArgoCD registration.
-
 locals {
-  # Must match the namespaces and service accounts the add-ons use in the GitOps repo's addons/
   controllers = {
     external_dns = { namespace = "external-dns", name = "external-dns" }
     cert_manager = { namespace = "cert-manager", name = "cert-manager" }
   }
 }
 
-# ------------------------------------ Cross-Account DNS ------------------------------------
-
-# Used by the controllers to reach the hosted zone in the factory account
 resource "aws_iam_role" "dns_irsa" {
   for_each = local.controllers
 

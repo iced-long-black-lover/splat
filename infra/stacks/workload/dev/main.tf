@@ -38,10 +38,10 @@ module "cluster" {
 }
 
 
-# ------------------------------------ Preview Environments ------------------------------------
+# ------------------------------------ DNS ------------------------------------
 
-module "dns_irsa" {
-  source = "../../../modules/dns-irsa"
+module "dns" {
+  source = "../../../modules/dns"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn
