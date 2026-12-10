@@ -39,7 +39,7 @@ output "addon_settings" {
     karpenter_role_arn        = module.karpenter.controller_role_arn
     karpenter_queue_name      = module.karpenter.interruption_queue_name
     kyverno_role_arn          = module.policy.admission_controller_role_arn
-    external_secrets_role_arn = module.external_secrets.controller_role_arn
+    external_secrets_role_arn = module.secrets.controller_role_arn
     cluster_name              = module.cluster.cluster_name
     node_role_arn             = module.cluster.node_role_arn
     env                       = local.env

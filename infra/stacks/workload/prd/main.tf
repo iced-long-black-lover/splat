@@ -92,10 +92,10 @@ module "policy" {
   ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
 }
 
-# ------------------------------------ External Secrets ------------------------------------
+# ------------------------------------ Secrets ------------------------------------
 
-module "external_secrets" {
-  source = "../../../modules/external-secrets"
+module "secrets" {
+  source = "../../../modules/secrets"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn

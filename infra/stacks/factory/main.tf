@@ -77,7 +77,7 @@ module "argocd" {
       "ssdp.io/external-dns-role-arn"     = module.dns_irsa.external_dns_role_arn
       "ssdp.io/cert-manager-role-arn"     = module.dns_irsa.cert_manager_role_arn
       "ssdp.io/txt-owner-id"              = "ssdp-factory"
-      "ssdp.io/external-secrets-role-arn" = module.external_secrets.controller_role_arn
+      "ssdp.io/external-secrets-role-arn" = module.secrets.controller_role_arn
     }
   }
 
@@ -158,8 +158,8 @@ module "dns_irsa" {
   dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
 }
 
-module "external_secrets" {
-  source = "../../modules/external-secrets"
+module "secrets" {
+  source = "../../modules/secrets"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn
