@@ -11,7 +11,7 @@ The VPC is the private network that the cluster is deployed into.
 
 ## VPC Subnets
 
-The two default zones are `ap-southeast-2a` and `ap-southeast-2b`. Each zone contains a private and a public subnet.
+The subnet maps use zone letters as keys, and the module adds the region of the provider to make the zone name. The two default zones are `a` and `b`. Each zone contains a private and a public subnet.
 
 The private subnets offer a much larger pool of host IP addresses, because most nodes and pods are private. By default, the private and public subnets have 8187 (`/19`) and 251 (`/24`) usable host IP addresses respectively, as AWS reserves 5 addresses in every subnet.
 

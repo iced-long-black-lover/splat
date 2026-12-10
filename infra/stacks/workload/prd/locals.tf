@@ -11,13 +11,13 @@ locals {
   factory_vpc_cidr = "10.0.0.0/16"
 
   public_subnets = {
-    "ap-southeast-2a" = "10.2.0.0/24"
-    "ap-southeast-2b" = "10.2.1.0/24"
+    "a" = "10.2.0.0/24"
+    "b" = "10.2.1.0/24"
   }
 
   private_subnets = {
-    "ap-southeast-2a" = "10.2.16.0/20"
-    "ap-southeast-2b" = "10.2.32.0/20"
+    "a" = "10.2.16.0/20"
+    "b" = "10.2.32.0/20"
   }
 
   project = {

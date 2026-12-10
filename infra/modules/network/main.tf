@@ -11,7 +11,7 @@ resource "aws_subnet" "public" {
   for_each = var.vpc_public_subnets_cidr_map
 
   vpc_id                  = aws_vpc.this.id
-  availability_zone       = each.key
+  availability_zone       = "${data.aws_region.current.region}${each.key}"
   cidr_block              = each.value
   map_public_ip_on_launch = true
 
@@ -25,7 +25,7 @@ resource "aws_subnet" "private" {
   for_each = var.vpc_private_subnets_cidr_map
 
   vpc_id            = aws_vpc.this.id
-  availability_zone = each.key
+  availability_zone = "${data.aws_region.current.region}${each.key}"
   cidr_block        = each.value
 
   tags = merge(var.tags, {
