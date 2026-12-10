@@ -1,35 +1,49 @@
 # Foundation
 
-This module defines prerequisite AWS resources used by our EKS cluster.
+This module defines the prerequisite network and the IAM configurations for an EKS cluster.
 
 ## VPC
 
-We obviously need a VPC to put our EKS cluster in.
+The VPC is the private network that the cluster is deployed into.
+
+> [!IMPORTANT]
+> DNS support and DNS hostnames must be enabled for the control plane and the nodes to resolve each other.
 
 ## VPC Subnets
 
-The module uses CIDR blocks to maximise the number of available hosts, while reserving just enough network addresses. By default, the VPC CIDR block (/16) is divided into 8 sub-networks (/19). Noticeably, we will reserve only a small number of public hosts compared to the number for private hosts because we predict that most pods will be private.
+The two default zones are `ap-southeast-2a` and `ap-southeast-2b`. Each zone contains a private and a public subnet.
+
+The private subnets offer a much larger pool of host IP addresses, because most nodes and pods are private. By default, the private and public subnets have 8187 (`/19`) and 251 (`/24`) usable host IP addresses respectively, as AWS reserves 5 addresses in every subnet.
 
 ### Public
 
-Public subnets are used to place public nodes in. These nodes are then used to schedule pods that should be publicly available, such as LoadBalancer-type services. By default, there are two public sub-networks, `10.0.0.0/24` and `10.0.1.0/24`, equivalent to 254 hosts each.
+Public subnets hold what must be reachable from the Internet: the internet-facing load balancers and the NAT instances. They carry the `kubernetes.io/role/elb` tag, so the AWS controllers know where to place internet-facing load balancers. By default, they are `10.0.0.0/24` and `10.0.1.0/24`.
 
 ### Private
 
-Private subnets are used to place private nodes in. These nodes are then used to schedule pods that should be private, such as application pods. By default, there are two private sub-networks, `10.0.32.0/19` and `10.0.64.0/19`, equivalent to 8190 hosts each.
+Private subnets hold the worker nodes, the pods and the internal load balancers. They carry the `kubernetes.io/role/internal-elb` tag, so the AWS controllers know where to place internal load balancers. By default, they are `10.0.32.0/19` and `10.0.64.0/19`.
+
+> [!IMPORTANT]
+> Choose the CIDR block of each VPC carefully. Two VPCs can only be peered if their CIDR blocks do not overlap.
 
 ## Internet Gateway
 
-An internet gateway is needed to make a "public" subnet public.
+An internet gateway is what makes a "public" subnet public. The public route table sends all Internet traffic to it.
 
 ## NAT Instance & Elastic IP address
 
-A NAT instance and an associated elastic IP address are needed in each public subnet to route traffic from the corresponding private subnets to the Internet.
+**At least one** NAT instance is placed in each zone to allow pods in the private subnets to send outbound Internet traffic, for example to pull container images from AWS ECR or to call AWS APIs.
+
+> [!NOTE]
+> The module runs one [fck-nat](https://github.com/RaJiska/terraform-aws-fck-nat) instance in the public subnet of each zone, instead of a managed NAT gateway, purely to reduce cost while testing the platform. We recommend replacing it with a managed NAT gateway, or using **multiple** larger instances, to handle production traffic reliably and ensure high availability.
 
 ## Route Tables
 
-We need these to route traffic correctly.
+Each subnet is associated with a route table that routes its traffic. The private route table IDs are an output, so a stack can add routes to a peered VPC. The factory uses them to reach the private API server of the prd cluster.
+
+> [!TIP]
+> Each route table has a route to an S3 gateway endpoint, so pods pull container image layers (ECR stores them in S3 under the hood) directly through the endpoint instead of through the NAT instances, which reduces cost.
 
 ## EKS Cluster Role
 
-This role is used by the EKS control plane to interact with other AWS resources.
+This role is used by the EKS control plane to interact with other AWS resources. It has the `AmazonEKSClusterPolicy` managed policy, and its ARN is passed to the cluster module.
