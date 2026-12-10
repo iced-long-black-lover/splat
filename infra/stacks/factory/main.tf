@@ -46,10 +46,10 @@ module "cluster" {
   node_count = { min = 2, max = 2, desired = 2 }
 }
 
-# ------------------------------------ ArgoCD ------------------------------------
+# ------------------------------------ GitOps ------------------------------------
 
-module "argocd" {
-  source = "../../modules/argocd"
+module "gitops" {
+  source = "../../modules/gitops"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn

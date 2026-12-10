@@ -19,7 +19,6 @@ resource "helm_release" "argocd" {
   values = [yamlencode({
     configs = {
       params = {
-        # Lets pr-preview's **/ssdp.yaml find ssdp.yaml in any folder, including the repo root
         "applicationsetcontroller.enable.new.git.file.globbing" = true
       }
     }
@@ -30,7 +29,6 @@ resource "helm_release" "argocd" {
         }
       }
     }
-    # Set this up so ArgoCD can show stuff from managed clusters
     server = {
       serviceAccount = {
         annotations = {
@@ -41,7 +39,6 @@ resource "helm_release" "argocd" {
   })]
 }
 
-# App-of-apps root, the single Application that syncs everything under the GitOps path
 resource "helm_release" "argocd_apps" {
   name       = "argocd-apps"
   repository = "https://argoproj.github.io/argo-helm"
@@ -52,15 +49,13 @@ resource "helm_release" "argocd_apps" {
     applications = {
       platform = {
         namespace = local.namespace
-        project   = "default" # Restrict to logical grouped project if needed
+        project   = "default"
 
         source = {
           repoURL        = var.gitops_repo_url
           targetRevision = var.gitops_revision
           path           = var.gitops_path
-          # Recursively syncs. charts/ holds Helm charts, envs/ holds Helm values Kargo writes and
-          # environments/ holds add-on Helm values, none of which are manifests to apply directly.
-          directory = { recurse = true, exclude = "{charts/*,envs/*,environments/*}" }
+          directory      = { recurse = true, exclude = "{charts/*,envs/*,environments/*}" }
         }
 
         destination = {
@@ -70,8 +65,8 @@ resource "helm_release" "argocd_apps" {
 
         syncPolicy = {
           automated = {
-            prune    = true # Delete objects that disappear from the manifests
-            selfHeal = true # Revert manual edits made directly in the cluster
+            prune    = true
+            selfHeal = true
           }
           syncOptions = ["CreateNamespace=true"]
         }
@@ -79,12 +74,9 @@ resource "helm_release" "argocd_apps" {
     }
   })]
 
-  # The Application CRD comes with ArgoCD
   depends_on = [helm_release.argocd]
 }
 
-# Store GitHub creds for ArgoCD to watch PRs
-# Use by services that use git clone or anything that needs username and password auth
 resource "kubernetes_secret_v1" "github_pat_basic_auth_format" {
   metadata {
     name      = "github-pat-basic-auth-format"
@@ -104,15 +96,14 @@ resource "kubernetes_secret_v1" "github_pat_basic_auth_format" {
   depends_on = [helm_release.argocd]
 }
 
-# Use by services that use github REST APIs
 resource "kubernetes_secret_v1" "github_pat_token_format" {
   metadata {
-    name      = "github-pat" # must match tokenRef.secretName in pr-preview.yaml
+    name      = "github-pat"
     namespace = local.namespace
   }
 
   data = {
-    token = var.git_pat # key must match tokenRef.key
+    token = var.git_pat
   }
 
   depends_on = [helm_release.argocd]
@@ -153,8 +144,6 @@ data "aws_iam_policy_document" "argocd_assume_role" {
 
 # ------------------------------------ Managed Clusters ------------------------------------
 
-# ArgoCD IRSA needs to assume a role in each managed cluster's account to interact with it.
-# Skipped when ArgoCD only manages the cluster it runs in, since a policy needs at least one resource.
 resource "aws_iam_policy" "allow_argocd_cross_account_deploy" {
   count = length(var.managed_clusters) > 0 ? 1 : 0
 
@@ -180,7 +169,6 @@ resource "aws_iam_role_policy_attachment" "argocd_cross_account_deploy" {
   policy_arn = aws_iam_policy.allow_argocd_cross_account_deploy[0].arn
 }
 
-# Registers each managed cluster with ArgoCD, mint access token through AWS CLI
 resource "kubernetes_secret_v1" "managed_cluster" {
   for_each = var.managed_clusters
 
@@ -194,7 +182,6 @@ resource "kubernetes_secret_v1" "managed_cluster" {
   }
 
   data = {
-    # ArgoCD requires a unique cluster name, which the map key provides
     name   = each.key
     server = each.value.endpoint
 
@@ -213,7 +200,6 @@ resource "kubernetes_secret_v1" "managed_cluster" {
   depends_on = [helm_release.argocd]
 }
 
-# Registers the cluster ArgoCD runs in with labels and annotations, so ApplicationSets can match it
 resource "kubernetes_secret_v1" "self_cluster" {
   metadata {
     name        = var.self_cluster.name
