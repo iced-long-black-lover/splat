@@ -1,56 +1,48 @@
-# Self-Service AWS Developer Platform
+<p align="center">
+  <img src="docs/assets/logo.svg" width="120" alt="Splat logo">
+</p>
 
-<!-- TODO(owner): keep this title, or use the repo name "self-service-developer-platform"? -->
+<h1 align="center">Splat</h1>
 
-The Self-Service AWS Developer Platform lets app teams ship apps to AWS without touching infrastructure. A team adds a Dockerfile and an ssdp.yaml file to its repo, and the platform builds the app and runs a preview of each pull request on AWS. These two files are the contract between the app team and the platform.
+<p align="center"><b>S</b>elf-service develo<b>p</b>er p<b>lat</b>form</p>
 
-In larger companies, the platform team often becomes the bottleneck, and app teams must learn policies that do not concern their work. With this platform, the platform team builds and runs the platform once, from code, and app teams serve themselves.
+<p align="center">
+  Splat is a self-service developer platform that removes DevOps bottlenecks and lets application teams ship their apps to production quickly and easily.
+</p>
 
-## Key Features
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Terraform-7B42BC?logo=terraform&logoColor=white" alt="Terraform">
+  <img src="https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
+  <img src="https://img.shields.io/badge/AWS-232F3E?logo=amazonwebservices&logoColor=white" alt="AWS">
+</p>
 
-Features that are not built yet have the mark "(planned)".
+## Key Capabilities
 
-<!-- TODO(owner): add basic observability (logs and metrics) as a planned feature, or leave it out? -->
+- **Pull request previews:** each labelled pull request gets its own copy of the app at a stable URL with TLS, deleted when the pull request closes.
+- **Promotion:** CI builds each merge once, Kargo deploys the same image to dev, and production after an approval (partly built).
+- **Secure supply chain:** images are scanned and signed in CI, and the clusters run only images signed by the platform.
+- **No long-lived keys:** CI and cluster add-ons sign in to AWS through OIDC and IAM roles.
+- **Tenant isolation:** each app runs in its own namespace with quotas and default-deny network policies.
+- **Everything as code:** Terraform builds the AWS accounts and clusters, and Argo CD installs the add-ons from a GitOps repository.
 
-Productivity
+## Architecture
 
-- The platform finds every repo in the GitHub organization that follows the contract. A new app needs no change to the platform.
-- Each pull request with the preview label gets a running copy of the app at a stable URL.
-- CI builds each merge to main one time. The platform will deploy that image to dev, and an approval will promote the same image to prod (planned).
-
-Safe collaboration
-
-- Each preview runs in its own Kubernetes namespace.
-- Each preview namespace gets a resource quota and default limits, so one team cannot use the resources of another team.
-
-Security
-
-- CI signs in to AWS with GitHub OIDC, and cluster controllers use IAM roles for service accounts (IRSA). The platform stores no long-lived AWS keys.
-- The prod cluster API is private. Operators reach it through a bastion that accepts only AWS Systems Manager (SSM) sessions.
-- Every preview URL serves TLS with a certificate that renews automatically.
-
-Reliability and operations
-
-- One command builds the shared AWS resources, the dev environment and the cluster that deploys the apps, all from Terraform code.
-- The clusters get their add-ons and settings from a separate Git repo. A change merged to that repo reaches the clusters without a Terraform run.
-- Prod continues to operate when one availability zone fails (planned).
-
-Cost
-
-- When a pull request closes, the platform deletes the preview app and its images.
-- You can destroy the clusters and keep the shared registry and DNS zone. While the platform is idle, you pay only for the stored images, the DNS zone and the Terraform state bucket.
+<p align="center">
+  <img src="docs/assets/ssdp-architecture.drawio.svg" alt="Splat target architecture">
+</p>
 
 ## Getting Started
 
-- To ship an app on the platform, set up the repo, add the two files and label a pull request. See [Onboard an app](docs/onboard-an-app.md).
-- To build the platform in your own AWS accounts, change the account values in the code, install the ssdp command and run one bootstrap command. See [Build the platform](docs/build-the-platform.md).
+- To ship an app on the platform, see [Onboard an app](docs/onboard-an-app.md).
+- To build the platform in your own AWS accounts, see [Build the platform](docs/build-the-platform.md).
 
 ## Documentation
 
-These pages explain how the platform works and the reasons for its design.
+- [Architecture](docs/architecture.md)
+- [Previews](docs/preview-environments.md)
+- [Terraform stacks](docs/design/terraform-stacks.md)
 
-<!-- TODO(owner): add design docs for prod connectivity, Kargo promotion, namespace isolation and cost when you supply the reasoning. -->
+## License
 
-- [Architecture](docs/architecture.md): the AWS accounts of the platform, and the three kinds of repo that hold its code.
-- [Previews](docs/preview-environments.md): how a labelled pull request becomes a live URL, and how the platform deletes it.
-- [Terraform stacks](docs/design/terraform-stacks.md): why the Terraform code is split into three parts with separate state, and the order to apply them.
+[MIT](LICENSE)
