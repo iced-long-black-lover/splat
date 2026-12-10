@@ -29,7 +29,7 @@ resource "aws_eks_cluster" "this" {
 
   access_config {
     authentication_mode                         = "API"
-    bootstrap_cluster_creator_admin_permissions = true # Set to "true" for convenience only, set to "false" to force IAM users to assume the provisioned cluster admin role 
+    bootstrap_cluster_creator_admin_permissions = true
   }
 
   role_arn = aws_iam_role.eks_cluster.arn
@@ -50,7 +50,6 @@ resource "aws_eks_cluster" "this" {
   }
 }
 
-# Limits the private API endpoint to HTTPS from inside the VPC
 resource "aws_security_group" "api" {
   count = var.private_endpoint ? 1 : 0
 
@@ -109,31 +108,25 @@ resource "aws_iam_role_policy_attachment" "eks_node" {
   policy_arn = each.value
 }
 
-# Use prefix delegation to extend the number of IPs an ENI of the node can hold, so more pods to be deployed
-# from 17 to 110 pods
 resource "aws_eks_addon" "vpc_cni" {
   cluster_name = aws_eks_cluster.this.name
   addon_name   = "vpc-cni"
 
-  # The addon already exists on a new cluster, so adopt it rather than fail
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
 
   configuration_values = jsonencode({
     enableNetworkPolicy = "true"
     env = {
-      ENABLE_PREFIX_DELEGATION = "true"
-      WARM_PREFIX_TARGET       = "1" # Keep one spare prefix warm, not a whole ENI
+      ENABLE_PREFIX_DELEGATION = tostring(var.prefix_delegation)
+      WARM_PREFIX_TARGET       = "1"
     }
   })
 }
 
-# Set max pods
 resource "aws_launch_template" "node" {
   name_prefix = "${var.name}-node-"
 
-  # Disk size moves here - a managed node group rejects disk_size once it has a
-  # launch template.
   block_device_mappings {
     device_name = "/dev/xvda"
 
@@ -143,7 +136,7 @@ resource "aws_launch_template" "node" {
     }
   }
 
-  user_data = base64encode(<<-EOT
+  user_data = var.prefix_delegation ? base64encode(<<-EOT
     MIME-Version: 1.0
     Content-Type: multipart/mixed; boundary="//"
 
@@ -158,7 +151,7 @@ resource "aws_launch_template" "node" {
           maxPods: 110
     --//--
   EOT
-  )
+  ) : null
 }
 
 resource "aws_eks_node_group" "this" {
@@ -167,7 +160,6 @@ resource "aws_eks_node_group" "this" {
   node_role_arn   = aws_iam_role.eks_node.arn
   subnet_ids      = var.subnet_ids
 
-  # Avoid race condition with role policy, and let nodes join only once prefix delegation backs 110 pods
   depends_on = [aws_iam_role_policy_attachment.eks_node, aws_eks_addon.vpc_cni]
 
   instance_types = var.instance_types
@@ -192,7 +184,6 @@ data "tls_certificate" "eks" {
   url = aws_eks_cluster.this.identity[0].oidc[0].issuer
 }
 
-# Lets STS trust tokens signed by this cluster, so pods can assume IAM roles (IRSA)
 resource "aws_iam_openid_connect_provider" "eks" {
   url             = aws_eks_cluster.this.identity[0].oidc[0].issuer
   client_id_list  = ["sts.amazonaws.com"]
@@ -203,7 +194,6 @@ resource "aws_iam_openid_connect_provider" "eks" {
 
 data "aws_caller_identity" "current" {}
 
-# IAM role with admin access to the cluster
 resource "aws_iam_role" "cluster_admin" {
   name = "${var.name}-cluster-admin-role"
   assume_role_policy = jsonencode({
@@ -215,7 +205,6 @@ resource "aws_iam_role" "cluster_admin" {
         Principal = {
           AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
         }
-        # Only IAM users of this account, never roles or other accounts
         Condition = {
           ArnLike = {
             "aws:PrincipalArn" = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/*"
@@ -246,7 +235,6 @@ resource "aws_eks_access_policy_association" "cluster_admin" {
 
 # ------------------------------------ ArgoCD Cross-Account Access ------------------------------------
 
-# Role to be used by ArgoCD in management account to perform cross-account deployment
 resource "aws_iam_role" "argocd_deploy" {
   count = var.management_account_id != null ? 1 : 0
 
@@ -268,7 +256,6 @@ resource "aws_iam_role" "argocd_deploy" {
   })
 }
 
-# Allow the above cross-account deployment role to use K8S API 
 resource "aws_eks_access_entry" "argocd_deploy" {
   count = var.management_account_id != null ? 1 : 0
 

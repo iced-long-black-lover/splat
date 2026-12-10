@@ -59,3 +59,9 @@ variable "api_allowed_cidrs" {
   type        = list(string)
   default     = []
 }
+
+variable "prefix_delegation" {
+  description = "Allow more IP addresses on each node. See https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses.html"
+  type        = bool
+  default     = true
+}
