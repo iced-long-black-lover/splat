@@ -68,10 +68,10 @@ module "bastion" {
   cluster_version = module.cluster.cluster_version
 }
 
-# ------------------------------------ Karpenter ------------------------------------
+# ------------------------------------ Node Autoscaling ------------------------------------
 
-module "karpenter" {
-  source = "../../../modules/karpenter"
+module "node_autoscaling" {
+  source = "../../../modules/node-autoscaling"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn

@@ -17,13 +17,11 @@ locals {
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
-# IRSA for the Karpenter controller pod
 resource "aws_iam_role" "karpenter" {
   name               = "${var.name}-karpenter-controller"
   assume_role_policy = data.aws_iam_policy_document.karpenter_assume_role.json
 }
 
-# Trust policy that lets only the Karpenter service account assume this role
 data "aws_iam_policy_document" "karpenter_assume_role" {
   statement {
     effect = "Allow"
@@ -47,7 +45,6 @@ data "aws_iam_policy_document" "karpenter_assume_role" {
   }
 }
 
-# Permissions Karpenter needs to launch, tag and terminate nodes of this cluster only
 resource "aws_iam_role_policy" "karpenter" {
   name   = "karpenter-controller"
   role   = aws_iam_role.karpenter.id
@@ -55,7 +52,6 @@ resource "aws_iam_role_policy" "karpenter" {
 }
 
 data "aws_iam_policy_document" "karpenter" {
-  # Launch instances from the shared images, subnets and security groups of this region
   statement {
     sid     = "AllowScopedEC2InstanceAccessActions"
     actions = ["ec2:RunInstances", "ec2:CreateFleet"]
@@ -69,7 +65,6 @@ data "aws_iam_policy_document" "karpenter" {
     ]
   }
 
-  # Launch instances only from launch templates Karpenter created for this cluster
   statement {
     sid       = "AllowScopedEC2LaunchTemplateAccessActions"
     actions   = ["ec2:RunInstances", "ec2:CreateFleet"]
@@ -87,7 +82,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Create instances, volumes and launch templates only when they are tagged for this cluster
   statement {
     sid     = "AllowScopedEC2InstanceActionsWithTags"
     actions = ["ec2:RunInstances", "ec2:CreateFleet", "ec2:CreateLaunchTemplate"]
@@ -117,7 +111,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Tag resources while they are created, with the cluster tags the statement above requires
   statement {
     sid     = "AllowScopedResourceCreationTagging"
     actions = ["ec2:CreateTags"]
@@ -152,7 +145,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Add the node claim and name tags to running instances of this cluster, and no other tags
   statement {
     sid       = "AllowScopedResourceTagging"
     actions   = ["ec2:CreateTags"]
@@ -180,7 +172,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Terminate instances and delete launch templates only when Karpenter created them for this cluster
   statement {
     sid     = "AllowScopedDeletion"
     actions = ["ec2:TerminateInstances", "ec2:DeleteLaunchTemplate"]
@@ -201,7 +192,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Read instance types, prices, images and network details of this region to choose nodes
   statement {
     sid = "AllowRegionalReadActions"
     actions = [
@@ -226,21 +216,18 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Find the latest EKS-optimized AMIs, which AWS publishes as public SSM parameters
   statement {
     sid       = "AllowSSMReadActions"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${local.region}::parameter/aws/service/*"]
   }
 
-  # Read On-Demand prices to compare instance types
   statement {
     sid       = "AllowPricingReadActions"
     actions   = ["pricing:GetProducts"]
     resources = ["*"]
   }
 
-  # Give new instances the node role, so they can join the cluster
   statement {
     sid       = "AllowPassingInstanceRole"
     actions   = ["iam:PassRole"]
@@ -253,7 +240,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Create the instance profile that carries the node role, tagged for this cluster
   statement {
     sid       = "AllowScopedInstanceProfileCreationActions"
     actions   = ["iam:CreateInstanceProfile"]
@@ -281,7 +267,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Tag only instance profiles that already belong to this cluster, with this cluster's tags
   statement {
     sid       = "AllowScopedInstanceProfileTagActions"
     actions   = ["iam:TagInstanceProfile"]
@@ -324,7 +309,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Change and delete only the instance profiles Karpenter created for this cluster
   statement {
     sid = "AllowScopedInstanceProfileActions"
     actions = [
@@ -363,14 +347,12 @@ data "aws_iam_policy_document" "karpenter" {
     resources = [local.profile_arn]
   }
 
-  # Find the API server endpoint, which new nodes need to join the cluster
   statement {
     sid       = "AllowAPIServerEndpointDiscovery"
     actions   = ["eks:DescribeCluster"]
     resources = [var.cluster_arn]
   }
 
-  # Check whether AWS has moved traffic away from a zone, so Karpenter avoids launching there
   statement {
     sid       = "AllowZonalShiftStatusReadOnly"
     actions   = ["arc-zonal-shift:GetManagedResource"]
@@ -383,7 +365,6 @@ data "aws_iam_policy_document" "karpenter" {
     }
   }
 
-  # Read interruption events, so Karpenter can drain a node before AWS stops it
   statement {
     sid       = "AllowInterruptionQueueActions"
     actions   = ["sqs:DeleteMessage", "sqs:GetQueueUrl", "sqs:ReceiveMessage"]
@@ -391,14 +372,12 @@ data "aws_iam_policy_document" "karpenter" {
   }
 }
 
-# Receives the EC2 and AWS Health events that warn a node will stop, such as a Spot interruption
 resource "aws_sqs_queue" "interruption" {
   name                      = "${var.name}-karpenter-interruption"
-  message_retention_seconds = 300 # Events older than this are too late to act on
+  message_retention_seconds = 300
   sqs_managed_sse_enabled   = true
 }
 
-# Lets EventBridge send events to the queue, over TLS only
 resource "aws_sqs_queue_policy" "interruption" {
   queue_url = aws_sqs_queue.interruption.id
   policy    = data.aws_iam_policy_document.interruption_queue.json
@@ -435,7 +414,6 @@ data "aws_iam_policy_document" "interruption_queue" {
   }
 }
 
-# Sends each kind of interruption event in this account and region to the queue
 resource "aws_cloudwatch_event_rule" "interruption" {
   for_each = local.interruption_events
 

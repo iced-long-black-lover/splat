@@ -51,6 +51,7 @@ infra/
   modules/
     network/              # VPC, public and private subnets, NAT instances and S3 endpoint
     bastion/              # SSM-only bastion for reaching a private cluster API
+    node-autoscaling/     # Karpenter controller role, interruption queue and event rules
     argocd/               # ArgoCD, root app, GitHub credentials, IRSA role, managed cluster registration
     kargo/                # Kargo namespace, admin secret and controller IRSA role
     cluster/              # cluster and its control plane role, node group, OIDC provider, admin role, optional ArgoCD deploy role
@@ -67,6 +68,7 @@ For more detail on some modules, read their READMEs:
 - [network](../infra/modules/network/README.md)
 - [cluster](../infra/modules/cluster/README.md)
 - [bastion](../infra/modules/bastion/README.md)
+- [node-autoscaling](../infra/modules/node-autoscaling/README.md)
 - [policy](../infra/modules/policy/README.md)
 - [secrets](../infra/modules/secrets/README.md)
 - [kargo](../infra/modules/kargo/README.md)

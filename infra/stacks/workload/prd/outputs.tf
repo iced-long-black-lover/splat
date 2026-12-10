@@ -39,8 +39,8 @@ output "addon_settings" {
     dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
     external_dns_role_arn     = module.dns_irsa.external_dns_role_arn
     cert_manager_role_arn     = module.dns_irsa.cert_manager_role_arn
-    karpenter_role_arn        = module.karpenter.controller_role_arn
-    karpenter_queue_name      = module.karpenter.interruption_queue_name
+    karpenter_role_arn        = module.node_autoscaling.controller_role_arn
+    karpenter_queue_name      = module.node_autoscaling.interruption_queue_name
     kyverno_role_arn          = module.policy.admission_controller_role_arn
     external_secrets_role_arn = module.secrets.controller_role_arn
     cluster_name              = module.cluster.cluster_name

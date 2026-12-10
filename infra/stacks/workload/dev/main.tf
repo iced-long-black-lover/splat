@@ -49,10 +49,10 @@ module "dns_irsa" {
   dns_role_arn      = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
 }
 
-# ------------------------------------ Karpenter ------------------------------------
+# ------------------------------------ Node Autoscaling ------------------------------------
 
-module "karpenter" {
-  source = "../../../modules/karpenter"
+module "node_autoscaling" {
+  source = "../../../modules/node-autoscaling"
 
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn
