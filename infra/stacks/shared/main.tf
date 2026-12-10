@@ -1,9 +1,5 @@
 # ------------------------------------ IAM Resources ------------------------------------ 
 
-# Role to be assumed by GitHub action to publish image to ECR 
-
-# Configure OIDC token provider trusted by AWS so that we can exchange for STS token later. 
-# I've configured this beforehand somewhere so just import it now
 data "aws_iam_openid_connect_provider" "github_actions" {
   url = "https://token.actions.githubusercontent.com"
 }
@@ -13,7 +9,7 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
     effect = "Allow"
     principals {
       type        = "Federated"
-      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn] # Configure OIDC provider is an IAM entity 
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn]
     }
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -23,7 +19,6 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Match all repos and their PRs in the org 
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
@@ -45,7 +40,6 @@ resource "aws_iam_policy" "allow_ecr_access" {
     Version = "2012-10-17"
     Statement = [
       {
-        # Can't be scoped to a repo 
         Effect   = "Allow"
         Action   = "ecr:GetAuthorizationToken"
         Resource = "*"
@@ -60,7 +54,6 @@ resource "aws_iam_policy" "allow_ecr_access" {
           "ecr:PutImage",
           "ecr:BatchDeleteImage",
           "ecr:ListImages",
-          # Cosign reads the pushed image's manifest to sign it, and stores the signature
           "ecr:BatchGetImage",
           "ecr:GetDownloadUrlForLayer",
           "ecr:DescribeImages"
@@ -75,7 +68,6 @@ resource "aws_iam_role_policy_attachment" "github_actions_ecr" {
   role       = aws_iam_role.github_actions.name
   policy_arn = aws_iam_policy.allow_ecr_access.arn
 }
-
 
 # ------------------------------------ ECR Resources ------------------------------------ 
 
@@ -128,11 +120,9 @@ resource "aws_ecr_repository_policy" "artifacts" {
 resource "aws_route53_zone" "ssdp" {
   name = local.zone
 
-  # Lets teardown delete the zone while external-dns records are still in it
   force_destroy = true
 }
 
-# Set TTL small so that dev's host or router doesn't cache this forever 
 resource "aws_route53_record" "ssdp_soa" {
   zone_id = aws_route53_zone.ssdp.zone_id
   name    = aws_route53_zone.ssdp.name
@@ -147,7 +137,7 @@ resource "aws_route53_record" "ssdp_soa" {
 }
 
 resource "aws_route53_record" "ssdp_delegation" {
-  zone_id = "Z00976962HIKMBIBL8734" # tkpham.com
+  zone_id = "Z00976962HIKMBIBL8734"
   name    = "ssdp.tkpham.com"
   type    = "NS"
   ttl     = 300
@@ -156,7 +146,6 @@ resource "aws_route53_record" "ssdp_delegation" {
 
 # ------------------------------------ Cross-Account Access ------------------------------------ 
 
-# One role per workload environment, so a cluster can only change its own records
 resource "aws_iam_role" "workload_dns" {
   for_each = local.dns_account_ids
 
@@ -184,7 +173,6 @@ resource "aws_iam_role_policy" "workload_dns" {
     Version = "2012-10-17"
     Statement = concat([
       {
-        # Only the environment's own names, which also covers the DNS-01 challenge records
         Effect   = "Allow"
         Action   = "route53:ChangeResourceRecordSets"
         Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
@@ -203,20 +191,17 @@ resource "aws_iam_role_policy" "workload_dns" {
         Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
       },
       {
-        # cert-manager polls this while a DNS-01 challenge propagates
         Effect   = "Allow"
         Action   = "route53:GetChange"
         Resource = "arn:aws:route53:::change/*"
       },
       {
-        # Account-wide list calls - cannot be resource-scoped
         Effect   = "Allow"
         Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
         Resource = "*"
       }
       ], length(local.dns_scopes[each.key].deny) == 0 ? [] : [
       {
-        # Names under the zone that belong to other environments
         Effect   = "Deny"
         Action   = "route53:ChangeResourceRecordSets"
         Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
