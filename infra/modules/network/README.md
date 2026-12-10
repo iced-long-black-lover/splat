@@ -34,6 +34,8 @@ An internet gateway is what makes a "public" subnet public. The public route tab
 
 **At least one** NAT instance is placed in each zone to allow pods in the private subnets to send outbound Internet traffic, for example to pull container images from AWS ECR or to call AWS APIs.
 
+Each NAT instance has an Elastic IP address, so outbound traffic keeps the same public IP when the instance is replaced.
+
 > [!NOTE]
 > The module runs one [fck-nat](https://github.com/RaJiska/terraform-aws-fck-nat) instance in the public subnet of each zone, instead of a managed NAT gateway, purely to reduce cost while testing the platform. We recommend replacing it with a managed NAT gateway, or using **multiple** larger instances, to handle production traffic reliably and ensure high availability.
 

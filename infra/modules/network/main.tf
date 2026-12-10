@@ -1,9 +1,6 @@
-# ------------------------------------ Network Resources ------------------------------------
-
 resource "aws_vpc" "this" {
   cidr_block = var.vpc_cidr
 
-  # Both required by EKS so the control plane and nodes can resolve each other
   enable_dns_support   = true
   enable_dns_hostnames = true
 
@@ -20,7 +17,7 @@ resource "aws_subnet" "public" {
 
   tags = merge(var.tags, {
     Name                     = "${var.name}-public-${each.key}"
-    "kubernetes.io/role/elb" = 1 # Where the AWS controllers place internet-facing load balancers
+    "kubernetes.io/role/elb" = 1
   })
 }
 
@@ -33,11 +30,10 @@ resource "aws_subnet" "private" {
 
   tags = merge(var.tags, {
     Name                              = "${var.name}-private-${each.key}"
-    "kubernetes.io/role/internal-elb" = 1 # Where the AWS controllers place internal load balancers
+    "kubernetes.io/role/internal-elb" = 1
   })
 }
 
-# Provision the Internet Gateway separately to make the "public" subnet public
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 }
@@ -58,7 +54,6 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Elastic IPs for the NAT instances, so egress keeps a stable public IP when an instance is replaced
 resource "aws_eip" "nat" {
   for_each = var.vpc_private_subnets_cidr_map
   domain   = "vpc"
@@ -76,7 +71,6 @@ resource "aws_route_table" "private" {
   tags = merge(var.tags, { Name = "${var.name}-private-${each.key}" })
 }
 
-# Use this, NAT gateway is too expensive 
 module "fck_nat" {
   for_each = var.vpc_private_subnets_cidr_map
   source   = "RaJiska/fck-nat/aws"
