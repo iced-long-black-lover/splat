@@ -55,6 +55,7 @@ infra/
     kargo/                # Kargo namespace, admin secret and controller IRSA role
     cluster/              # cluster and its control plane role, node group, OIDC provider, admin role, optional ArgoCD deploy role
     dns-irsa/             # IRSA roles for the preview add-ons, which ArgoCD installs from the GitOps repo
+    policy/               # IRSA role that lets Kyverno read image signatures from ECR
   ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 docs/                     # guides and design docs
 docs/assets/              # architecture diagrams (draw.io)
@@ -65,4 +66,5 @@ For more detail on some modules, read their READMEs:
 - [network](../infra/modules/network/README.md)
 - [cluster](../infra/modules/cluster/README.md)
 - [bastion](../infra/modules/bastion/README.md)
+- [policy](../infra/modules/policy/README.md)
 - [kargo](../infra/modules/kargo/README.md)

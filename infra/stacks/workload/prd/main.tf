@@ -81,10 +81,10 @@ module "karpenter" {
   node_role_arn     = module.cluster.node_role_arn
 }
 
-# ------------------------------------ Kyverno ------------------------------------
+# ------------------------------------ Policy ------------------------------------
 
-module "kyverno" {
-  source = "../../../modules/kyverno"
+module "policy" {
+  source = "../../../modules/policy"
 
   name               = local.project.id
   oidc_provider_arn  = module.cluster.oidc_provider_arn
