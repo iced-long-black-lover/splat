@@ -10,7 +10,7 @@ output "cluster_endpoint" {
 
 output "kubeconfig_command" {
   description = "Run this to point kubectl at the freshly built cluster"
-  value       = "aws eks update-kubeconfig --region ap-southeast-2 --name ${module.cluster.cluster_name}"
+  value       = "aws eks update-kubeconfig --region ${module.config.region} --name ${module.cluster.cluster_name}"
 }
 
 output "kargo_admin_password" {

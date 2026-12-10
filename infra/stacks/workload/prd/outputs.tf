@@ -31,8 +31,8 @@ output "cluster_admin_role_arn" {
 output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
-    prd_domain                = "ssdp.tkpham.com"
-    zone_domain               = "ssdp.tkpham.com"
+    prd_domain                = module.config.dns.zone
+    zone_domain               = module.config.dns.zone
     region                    = local.region
     hosted_zone_id            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
     dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]

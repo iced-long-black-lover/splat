@@ -8,14 +8,13 @@ terraform {
   required_version = "~> 1.15"
 
   backend "s3" {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "shared/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
+    key = "shared/terraform.tfstate"
   }
 }
 
 provider "aws" {
-  region  = "ap-southeast-2"
-  profile = "personal-management"
+  region  = module.config.region
+  profile = module.config.accounts.factory.profile
+
+  allowed_account_ids = [module.config.accounts.factory.id]
 }

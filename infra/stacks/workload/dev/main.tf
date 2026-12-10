@@ -1,14 +1,15 @@
+# ------------------------------------ Config ------------------------------------
+
+module "config" {
+  source = "../../../modules/config"
+}
+
 # ------------------------------------ Data Sources ------------------------------------
 
 data "terraform_remote_state" "shared" {
   backend = "s3"
 
-  config = {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "shared/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
-  }
+  config = merge(module.config.state_backend, { key = "shared/terraform.tfstate" })
 }
 
 # ------------------------------------ Network ------------------------------------

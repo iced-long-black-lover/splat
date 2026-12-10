@@ -21,6 +21,7 @@ script_dir() {
 }
 
 STACKS_DIR="$(script_dir)/stacks"
+CONFIG_MODULE_DIR="$(script_dir)/modules/config"
 VALID_ENVS=("dev" "prd")
 env="${SSDP_ENV:-dev}"
 
@@ -73,6 +74,12 @@ resolve_stack() {
   esac
 }
 
+read_backend_flags() {
+  local flags
+  flags=$(terraform -chdir="$CONFIG_MODULE_DIR" console <<<'join(" ", [for key, value in local.state_backend : "-backend-config=${key}=${value}"])')
+  printf '%s' "${flags//\"/}"
+}
+
 # Runs one terraform command against one stack directory.
 run_stack() {
   local stack=$1 command=$2
@@ -80,6 +87,12 @@ run_stack() {
   local dir="${STACKS_DIR}/${stack}"
 
   [[ -d "$dir" ]] || die "stack directory not found: ${dir}"
+  if [[ "$command" == "init" ]]; then
+    local backend_flags
+    backend_flags=$(read_backend_flags) || die "cannot read the backend settings from platform.yaml"
+    log "${stack}: backend settings read from platform.yaml"
+    set -- "$@" $backend_flags
+  fi
   log "${stack}: terraform ${command} $*"
   terraform -chdir="$dir" "$command" "$@"
 }

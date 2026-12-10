@@ -1,3 +1,9 @@
+# ------------------------------------ Config ------------------------------------
+
+module "config" {
+  source = "../../modules/config"
+}
+
 # ------------------------------------ Data Sources ------------------------------------ 
 
 data "terraform_remote_state" "workload" {
@@ -5,23 +11,13 @@ data "terraform_remote_state" "workload" {
 
   backend = "s3"
 
-  config = {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "workload/${each.key}/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
-  }
+  config = merge(module.config.state_backend, { key = "workload/${each.key}/terraform.tfstate" })
 }
 
 data "terraform_remote_state" "shared" {
   backend = "s3"
 
-  config = {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "shared/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
-  }
+  config = merge(module.config.state_backend, { key = "shared/terraform.tfstate" })
 }
 
 # ------------------------------------ Network ------------------------------------
@@ -54,8 +50,8 @@ module "gitops" {
   oidc_issuer       = module.cluster.oidc_issuer
 
   gitops_repo_url     = local.project.gitops_repo_url
-  git_credentials_url = "https://github.com/iced-long-black-lover"
-  git_username        = "iced-long-black-lover"
+  git_credentials_url = local.github_org_url
+  git_username        = module.config.github.username
   git_pat             = var.git_pat
 
   managed_clusters = local.workload_clusters
@@ -67,9 +63,9 @@ module "gitops" {
       "ssdp.io/env"                       = "factory"
       "ssdp.io/kargo-controller-role-arn" = module.promotion.controller_role_arn
       "ssdp.io/cluster-name"              = module.cluster.cluster_name
-      "ssdp.io/region"                    = "ap-southeast-2"
-      "ssdp.io/zone-domain"               = "ssdp.tkpham.com"
-      "ssdp.io/platform-domain"           = "platform.ssdp.tkpham.com"
+      "ssdp.io/region"                    = module.config.region
+      "ssdp.io/zone-domain"               = module.config.dns.zone
+      "ssdp.io/platform-domain"           = "platform.${module.config.dns.zone}"
       "ssdp.io/hosted-zone-id"            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
       "ssdp.io/dns-role-arn"              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
       "ssdp.io/external-dns-role-arn"     = module.dns.external_dns_role_arn
@@ -92,8 +88,8 @@ module "promotion" {
   oidc_issuer        = module.cluster.oidc_issuer
   ecr_repository_arn = data.terraform_remote_state.shared.outputs.ecr_repository_arn
 
-  git_credentials_url = "https://github.com/iced-long-black-lover"
-  git_username        = "iced-long-black-lover"
+  git_credentials_url = local.github_org_url
+  git_username        = module.config.github.username
   git_pat             = var.git_pat
 
   depends_on = [module.cluster]
@@ -110,7 +106,7 @@ resource "aws_vpc_peering_connection" "prd" {
 
   vpc_id        = module.network.vpc_id
   peer_vpc_id   = local.prd_vpc.id
-  peer_owner_id = "501430758217"
+  peer_owner_id = module.config.accounts.prd.id
 
   tags = merge(local.tags, { Name = "${local.project.id}-to-prd" })
 }

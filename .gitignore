@@ -6,3 +6,6 @@ sandbox
 *.tfstate.*
 *.tfvars
 crash.log
+
+# Platform config
+platform.yaml

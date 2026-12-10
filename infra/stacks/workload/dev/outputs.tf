@@ -26,9 +26,9 @@ output "kubeconfig_command" {
 output "addon_settings" {
   description = "Settings the add-ons need on this cluster"
   value = {
-    preview_domain            = "preview.ssdp.tkpham.com"
-    dev_domain                = "dev.ssdp.tkpham.com"
-    zone_domain               = "ssdp.tkpham.com"
+    preview_domain            = "preview.${module.config.dns.zone}"
+    dev_domain                = "dev.${module.config.dns.zone}"
+    zone_domain               = module.config.dns.zone
     region                    = local.region
     hosted_zone_id            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
     dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]

@@ -24,24 +24,23 @@ terraform {
   required_version = "~> 1.15"
 
   backend "s3" {
-    bucket  = "platform-state-418272797740-ap-southeast-2-an"
-    key     = "factory/terraform.tfstate"
-    region  = "ap-southeast-2"
-    profile = "personal-management"
+    key = "factory/terraform.tfstate"
   }
 }
 
 provider "aws" {
-  region  = "ap-southeast-2"
-  profile = "personal-management"
+  region  = module.config.region
+  profile = module.config.accounts.factory.profile
+
+  allowed_account_ids = [module.config.accounts.factory.id]
 }
 
 provider "aws" {
   alias   = "prd"
-  region  = "ap-southeast-2"
-  profile = "personal-prd"
+  region  = module.config.region
+  profile = module.config.accounts.prd.profile
 
-  allowed_account_ids = ["501430758217"]
+  allowed_account_ids = [module.config.accounts.prd.id]
 }
 
 provider "kubernetes" {
@@ -52,7 +51,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", module.cluster.cluster_name, "--profile", "personal-management"]
+    args        = ["eks", "get-token", "--cluster-name", module.cluster.cluster_name, "--profile", module.config.accounts.factory.profile]
   }
 }
 
@@ -65,7 +64,7 @@ provider "helm" {
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", module.cluster.cluster_name, "--profile", "personal-management"]
+      args        = ["eks", "get-token", "--cluster-name", module.cluster.cluster_name, "--profile", module.config.accounts.factory.profile]
     }
 
   }

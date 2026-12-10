@@ -1,10 +1,10 @@
 locals {
   env        = "prd"
-  account_id = "501430758217"
-  profile    = "personal-prd"
-  region     = "ap-southeast-2"
+  account_id = module.config.accounts[local.env].id
+  profile    = module.config.accounts[local.env].profile
+  region     = module.config.region
 
-  management_account_id = "418272797740"
+  management_account_id = module.config.accounts.factory.id
 
   vpc_cidr = "10.2.0.0/16"
 

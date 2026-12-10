@@ -26,9 +26,11 @@ locals {
 
   subnet_ids = module.network.private_subnet_ids
 
+  github_org_url = "https://github.com/${module.config.github.org}"
+
   project = {
     id              = "ssdp-factory"
-    gitops_repo_url = "https://github.com/iced-long-black-lover/self-service-developer-platform-gitops"
+    gitops_repo_url = "${local.github_org_url}/self-service-developer-platform-gitops"
   }
 
   tags = {

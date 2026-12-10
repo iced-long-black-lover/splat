@@ -1,14 +1,14 @@
 locals {
   workload_account_ids = {
-    dev = "374222725145"
-    prd = "501430758217"
+    dev = module.config.accounts.dev.id
+    prd = module.config.accounts.prd.id
   }
 
   dns_account_ids = merge(local.workload_account_ids, {
-    factory = "418272797740"
+    factory = module.config.accounts.factory.id
   })
 
-  zone = "ssdp.tkpham.com"
+  zone = module.config.dns.zone
 
   dns_scopes = {
     dev = {

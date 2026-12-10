@@ -1,3 +1,9 @@
+# ------------------------------------ Config ------------------------------------
+
+module "config" {
+  source = "../../modules/config"
+}
+
 # ------------------------------------ IAM Resources ------------------------------------ 
 
 data "aws_iam_openid_connect_provider" "github_actions" {
@@ -22,7 +28,7 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:iced-long-black-lover@333636200/*:*"]
+      values   = ["repo:${module.config.github.org}@${module.config.github.org_id}/*:*"]
     }
   }
 }
@@ -137,8 +143,8 @@ resource "aws_route53_record" "ssdp_soa" {
 }
 
 resource "aws_route53_record" "ssdp_delegation" {
-  zone_id = "Z00976962HIKMBIBL8734"
-  name    = "ssdp.tkpham.com"
+  zone_id = module.config.dns.parent_zone_id
+  name    = local.zone
   type    = "NS"
   ttl     = 300
   records = aws_route53_zone.ssdp.name_servers

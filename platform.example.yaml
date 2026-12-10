@@ -1,0 +1,22 @@
+region: ap-southeast-2
+state_bucket: my-platform-state
+
+accounts:
+  factory:
+    id: "111111111111"
+    profile: platform-factory
+  dev:
+    id: "222222222222"
+    profile: platform-dev
+  prd:
+    id: "333333333333"
+    profile: platform-prd
+
+dns:
+  zone: platform.example.com
+  parent_zone_id: Z0123456789EXAMPLE
+
+github:
+  org: my-org
+  org_id: "12345678"
+  username: my-user
