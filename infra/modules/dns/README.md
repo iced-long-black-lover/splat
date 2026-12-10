@@ -11,4 +11,4 @@ One IAM role per add-on, for its service account (IRSA). Only the `external-dns`
 
 ## Cross-Account DNS Access
 
-Instead of changing the hosted zone directly, the DNS add-ons' roles assume their environment's DNS role in the management account, where the hosted zone lives, and use it to change the records. The shared stack creates one DNS role per environment (dev, prd and the factory), and each role can only change its own environment's records, for example `*.dev.ssdp.tkpham.com` for dev.
+Instead of changing the hosted zone directly, the DNS add-ons' roles assume their environment's DNS role in the management account, where the hosted zone lives, and use it to change the records. The shared stack creates one DNS role per environment (dev, prd and the factory), and each role can only change its own environment's records, for example `*.dev.<zone>` for dev.

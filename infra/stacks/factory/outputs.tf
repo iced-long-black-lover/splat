@@ -8,8 +8,6 @@ output "cluster_endpoint" {
   value       = module.cluster.cluster_endpoint
 }
 
-# Endpoint and CA are regenerated each time the cluster is recreated, so
-# kubeconfig must be refreshed after every `make up`.
 output "kubeconfig_command" {
   description = "Run this to point kubectl at the freshly built cluster"
   value       = "aws eks update-kubeconfig --region ap-southeast-2 --name ${module.cluster.cluster_name}"

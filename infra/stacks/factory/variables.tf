@@ -10,10 +10,6 @@ locals {
     for kind, names in local.addons : kind => { for name in names : "addons.ssdp.io/${name}" => "enabled" }
   }
 
-  # Workload clusters ArgoCD deploys into. ArgoCD requires a unique cluster name, and the EKS
-  # cluster names are identical across workload accounts, so the environment names it.
-  # An environment whose stack has no cluster is skipped, so the factory can still be planned
-  # and destroyed after a workload stack was destroyed first.
   workload_clusters = {
     for env, state in data.terraform_remote_state.workload : "workload-cluster-${env}" => {
       cluster_name    = state.outputs.cluster_name
@@ -46,5 +42,4 @@ variable "git_pat" {
   type        = string
   sensitive   = true
 }
-
 

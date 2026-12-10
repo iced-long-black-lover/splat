@@ -36,7 +36,6 @@ provider "aws" {
   profile = "personal-management"
 }
 
-# The prd account, which accepts the VPC peering and routes back to the factory
 provider "aws" {
   alias   = "prd"
   region  = "ap-southeast-2"
@@ -61,10 +60,8 @@ provider "helm" {
   kubernetes = {
     host = module.cluster.cluster_endpoint
 
-    # To trust kubernetes cluster to enforce TLS
-    cluster_ca_certificate = base64decode(module.cluster.cluster_ca_data) # Cluster has private CA generated at creation time
+    cluster_ca_certificate = base64decode(module.cluster.cluster_ca_data)
 
-    # For helm to mint token to access kubernetes 
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"

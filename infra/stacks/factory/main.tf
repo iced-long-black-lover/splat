@@ -1,6 +1,5 @@
 # ------------------------------------ Data Sources ------------------------------------ 
 
-# Each workload environment is its own stack under stacks/workload/<env>/
 data "terraform_remote_state" "workload" {
   for_each = local.workload_envs
 
@@ -14,7 +13,6 @@ data "terraform_remote_state" "workload" {
   }
 }
 
-# Shared resources such as the platform ECR repository
 data "terraform_remote_state" "shared" {
   backend = "s3"
 
@@ -81,7 +79,6 @@ module "gitops" {
     }
   }
 
-  # The Helm releases need running nodes
   depends_on = [module.cluster]
 }
 
@@ -104,8 +101,6 @@ module "promotion" {
 
 # ------------------------------------ prd Peering ------------------------------------
 
-# The prd cluster API is private, so ArgoCD reaches it over this peering.
-# Skipped while the prd stack has no VPC.
 locals {
   prd_vpc = try(data.terraform_remote_state.workload["prd"].outputs.vpc, null)
 }
