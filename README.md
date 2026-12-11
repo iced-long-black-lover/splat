@@ -34,8 +34,8 @@
 
 ## Getting Started
 
-- To ship an app on the platform, see [Onboard an app](docs/onboard-an-app.md).
 - To build the platform in your own AWS accounts, see [Build the platform](docs/build-the-platform.md).
+- To ship an app on the platform, see [Onboard an app](docs/onboard-an-app.md).
 
 ## Documentation
 
