@@ -7,7 +7,7 @@ This module prepares the factory cluster for the platform's promotion engine, [K
 The `kargo` namespace and the `kargo-api` secret, which holds the admin password hash and the token signing key. The Kargo Helm chart reads this secret through `api.secret.name`. Terraform generates both values.
 
 > [!NOTE]
-> Get the admin password with `splat factory output -raw kargo_admin_password`.
+> Get the admin password with `terraform -chdir=infra/stacks/factory output -raw kargo_admin_password`.
 
 ## Git Credentials
 

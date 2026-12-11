@@ -23,9 +23,9 @@ The factory is one stack, and each environment is one stack. You create and dest
 You must apply the stacks in this order:
 
 1. `shared`. It reads nothing.
-2. `workload/<env>`. In dev, it reads the preview zone and the DNS role from `shared`. The prd stack reads no other stack.
+2. `workload/<env>`. It reads the DNS zone, its DNS role and the ECR registry from `shared`.
 3. `factory`. It reads the ECR registry from `shared` for Kargo. It also reads the endpoints, the ArgoCD deploy roles and the preview add-on settings of the workload clusters, and registers the clusters with ArgoCD.
 
-`splat bootstrap` uses this order. To remove the platform, destroy the stacks in the reverse order: `factory`, each `workload/<env>`, then `shared`.
+`splat apply` uses this order. `splat destroy` uses the reverse order: `factory`, each `workload/<env>`, then `shared` only with `--clean-up`.
 
 You can destroy the factory and workload stacks and build them again with no change to `shared`. This lets you remove the clusters to save cost, and keep the registry, the DNS zone and the CI role.

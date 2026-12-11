@@ -19,7 +19,7 @@ The module has no providers and no resources. Thus Terraform knows its values be
 
 Terraform sets up the state backend first, before it reads any module. Thus the `backend "s3"` block of a stack cannot use the values of this module, and must get them when `init` runs. The block holds only the `key` of the state file.
 
-`splat` reads the bucket, the profile and the region from this module and passes them to `terraform init`. For example, `splat factory init` runs:
+`splat` reads the bucket, the profile and the region from this module and passes them to `terraform init`. For example, for the factory stack `splat init` runs:
 
 ```bash
 terraform init -backend-config=bucket=<state_bucket> -backend-config=profile=<factory profile> -backend-config=region=<region>
