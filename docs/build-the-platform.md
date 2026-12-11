@@ -1,57 +1,38 @@
 # Build the platform
 
-Use this guide to build the platform in your AWS accounts, operate it each day and destroy it. The factory account runs ArgoCD and Kargo and holds the image registry. See [Architecture](architecture.md). The `splat` command runs Terraform on the stacks of this repo in the correct order.
+Use this guide to build the platform in your AWS accounts. Before you build, change the account values of the author to your own. See [Change the account values](#change-the-account-values).
 
-The code contains the AWS accounts, the domain and the GitHub organization of the author. Before you build the platform in your own accounts, change these values. See [Change the account values](#change-the-account-values).
+> [!TIP]
+> The platform is designed to be torn down easily. Build the clusters when you work on the platform, and destroy them when you stop. See [Save cost](#save-cost).
 
 ## Prerequisites
 
-- Three AWS accounts: one for the factory, one for dev and one for prod. You can build prod later.
-- Terraform `~> 1.15`.
-- The AWS CLI.
-- `kubectl`.
-- These AWS profiles:
-
-  | Profile | Account |
-  | --- | --- |
-  | `personal-management` | The factory account. |
-  | `personal-dev` | The dev workload account. |
-  | `personal-prd` | The prod workload account. |
-
-- An S3 bucket in the factory account for the Terraform state. Terraform does not make this bucket.
-- A GitHub OIDC provider for `https://token.actions.githubusercontent.com` in the factory account. The `shared` stack reads this provider, and does not make it.
-- A Route53 hosted zone that you control. The `shared` stack makes a child zone and adds an `NS` record for it into this zone.
-- A GitHub personal access token. ArgoCD uses the token to read the repos and the pull requests of the GitHub organization. `splat bootstrap` asks for it.
+- Terraform `~> 1.15`, the AWS CLI and `kubectl`.
+- Three AWS accounts: factory, dev and prod. You can add prod later.
+- An AWS CLI profile for each account. You set the profile names in [Change the account values](#change-the-account-values).
+- In the factory account:
+  - An S3 bucket for the Terraform state.
+  - A GitHub OIDC provider for `https://token.actions.githubusercontent.com`.
+- A Route53 hosted zone that you control, to be the parent of the platform zone.
+- A GitHub personal access token for your GitHub organization.
+- A Grafana Cloud stack, and its access token as a plain-text secret named `splat/platform/grafana-cloud` in Secrets Manager in the dev and prod accounts.
 
 <!-- TODO(owner): list the exact GitHub token scopes or fine-grained permissions that ArgoCD needs. -->
 
-Each workload stack accepts only its own AWS account. If the `personal-dev` or `personal-prd` profile points to a different account, Terraform stops before it changes anything. The `shared` and `factory` stacks do not do this check. Make sure that the `personal-management` profile points to the factory account.
-
 ## Change the account values
 
-Do this step only if you build the platform in accounts that are not the accounts of the author.
+1. Fork this repo and the `splat-gitops` repo into your GitHub organization, and clone both forks.
+2. Copy `platform.example.yaml` to `platform.yaml` at the root of this repo, and set your own values. Git ignores `platform.yaml`. See [Config](../infra/modules/config/README.md).
+3. In the settings of your GitHub organization, add these variables. The CI workflows read them.
 
-The GitOps repo and this repo both contain values of the author. First, make a copy of the GitOps repo in your GitHub organization. ArgoCD reads the repo from GitHub, so change these values in your copy and push the changes:
+   | Variable | Value |
+   | --- | --- |
+   | `SPLAT_AWS_ACCOUNT_ID` | The factory account ID |
+   | `SPLAT_AWS_REGION` | The region in `platform.yaml` |
 
-| File | Value |
-| --- | --- |
-| `applications/pr-preview.yaml` | The factory account ID `418272797740` in the image path |
-| `factory/kargo.yaml` | The factory account ID `418272797740` in the Kargo controller role |
-| All files | Each `iced-long-black-lover` and `tkpham.com` |
-
-Then change these values in this repo:
-
-| File | Value |
-| --- | --- |
-| Each `terraform.tf` in `infra/stacks/`, and `infra/stacks/factory/main.tf` and `infra/stacks/workload/dev/main.tf` | The state bucket `platform-state-418272797740-ap-southeast-2-an` |
-| `infra/stacks/workload/dev/locals.tf`, `infra/stacks/workload/prd/locals.tf` | `account_id` and `management_account_id` |
-| `infra/stacks/shared/locals.tf` | `workload_account_ids` |
-| `infra/stacks/shared/main.tf` | The GitHub organization in `repo:iced-long-black-lover@333636200/*:*`, the zone name `splat.tkpham.com` and the parent zone ID `Z00976962HIKMBIBL8734` |
-| `infra/stacks/workload/dev/outputs.tf` | The domains `preview.splat.tkpham.com`, `dev.splat.tkpham.com` and `splat.tkpham.com` |
-| `infra/stacks/factory/main.tf` | `git_credentials_url` and `git_username` |
-| `infra/stacks/factory/variables.tf` | `gitops_repo_url`. Set it to the URL of your copy of the GitOps repo. |
-
-If your AWS profiles have other names, change each `personal-management`, `personal-dev` and `personal-prd` in `infra/stacks/`.
+4. In your fork of the GitOps repo, replace the values of the author with your own: the GitHub organization, the domain, the factory account ID and the region. Search all files for each value. You find the values of the author in `charts/kargo-pipeline/values.yaml` and in the `host` of `applications/prd.yaml`.
+5. In your fork of the GitOps repo, set your Grafana Cloud usernames and endpoints in `environments/default/grafana-cloud-credentials/values.yaml` and `environments/default/k8s-monitoring/values.yaml`.
+6. Commit and push the changes to your fork of the GitOps repo. ArgoCD reads it from GitHub.
 
 ## Install splat
 
@@ -70,7 +51,7 @@ Do one of these, from the root of this repo:
   echo "alias splat=\"$PWD/infra/splat.sh\"" >> ~/.zshrc
   ```
 
-## Build everything
+## Build the factory and dev
 
 1. Run the bootstrap command:
 
@@ -78,7 +59,7 @@ Do one of these, from the root of this repo:
    splat bootstrap
    ```
 
-   The command runs `init` and `apply` on the `shared`, `workload` and `factory` stacks, in that order. For the reason, see [Terraform stacks](design/terraform-stacks.md).
+   The command runs `init` and `apply` on the `shared`, `workload/dev` and `factory` stacks, in that order. For the reason, see [Terraform stacks](design/terraform-stacks.md).
 
    Terraform asks you to approve each of the three applies. To skip the approvals, run `splat bootstrap -auto-approve`.
 
@@ -98,11 +79,13 @@ Do one of these, from the root of this repo:
    splat factory output -raw kargo_admin_password
    ```
 
-To print the `kubectl` command again, run `splat factory output -raw kubeconfig_command`.
+To print the `kubectl` command again, run `splat factory output -raw kubeconfig_command`. For the dev cluster, run `splat workload output -raw kubeconfig_command`.
+
+ArgoCD then installs the add-ons on each cluster from the GitOps repo. Terraform does not wait for this.
 
 ## Add prod
 
-The bootstrap builds only the dev environment. The factory registers only the environments in the `workload_envs` local in `infra/stacks/factory/variables.tf`. Its first value is `["dev"]`.
+The bootstrap builds the dev environment only. The factory registers each workload environment that has a cluster in its state, so it registers prod after you build it.
 
 1. Build the prod workload stack:
 
@@ -110,12 +93,13 @@ The bootstrap builds only the dev environment. The factory registers only the en
    splat -e prd workload apply
    ```
 
-2. Add `"prd"` to `workload_envs` in `infra/stacks/factory/variables.tf`.
-3. Apply the factory stack again:
+2. Apply the factory stack again. This registers the prod cluster with ArgoCD and connects the factory and prod networks:
 
    ```bash
    splat factory apply
    ```
+
+The API of the prod cluster is private. To reach it, open a shell on the bastion with the command that `splat -e prd workload output -raw bastion_connect_command` prints. Run it with your prod profile.
 
 ## Daily use
 
@@ -126,7 +110,7 @@ splat [-e <env>] <target> <terraform command> [terraform args...]
 ```
 
 - Targets: `shared`, `factory` and `workload`. Each target is one stack.
-- Commands: any Terraform command, for example `init`, `plan`, `show`, `apply`, `output` or `destroy`. `diff` is an alias for `plan`. `splat` sends all the arguments after the command to Terraform with no change.
+- Commands: any Terraform command, for example `init`, `plan`, `show`, `apply`, `output` or `destroy`. `diff` is an alias for `plan`. `splat` sends all the arguments after the command to Terraform with no change. Run `init` through `splat`: it adds the state backend settings from `platform.yaml`.
 - Environment: `-e <env>` or the `SPLAT_ENV` variable selects the `infra/stacks/workload/<env>/` folder for the `workload` target. The values are `dev` and `prd`. The default is `dev`.
 
 Examples:
@@ -148,31 +132,29 @@ To stop paying for the clusters, destroy the factory and workload stacks and kee
    splat factory destroy
    ```
 
-2. Destroy the dev workload stack:
-
-   ```bash
-   splat workload destroy
-   ```
-
-3. If you added prod, destroy the prod workload stack:
+2. If you added prod, destroy the prod workload stack:
 
    ```bash
    splat -e prd workload destroy
    ```
 
+3. Destroy the dev workload stack:
+
+   ```bash
+   splat workload destroy
+   ```
+
 To build the stacks again:
 
-1. If you added prod and want to keep it, build the prod workload stack first:
+1. If you want prod, build the prod workload stack first:
 
    ```bash
    splat -e prd workload apply
    ```
 
-   `splat bootstrap` builds only the dev workload stack. The factory reads the state of each environment in `workload_envs`, so the prod state must exist.
+   The factory then registers prod in the next step, so you do not have to apply it twice.
 
-2. If you added prod and do not want it now, delete `"prd"` from `workload_envs` in `infra/stacks/factory/variables.tf`.
-
-3. Run `splat bootstrap`.
+2. Run `splat bootstrap`.
 
 ## Destroy the platform
 
@@ -196,11 +178,11 @@ Destroy the stacks in the reverse of the build order:
    splat workload destroy
    ```
 
-4. Delete all images from the ECR registry. In the Amazon ECR console of the factory account, open the `splat-factory-artifacts-registry` repository, select all images and delete them.
+4. Delete all images from the ECR registry. In the Amazon ECR console of the factory account, open the `splat-factory-artifacts-registry` and `splat-factory-backstage` repositories, select all images and delete them.
 
-   The ECR registry has no `force_delete` setting, so Terraform cannot destroy it while it holds images.
+   The ECR repositories have no `force_delete` setting, so Terraform cannot destroy them while they hold images.
 
-WARNING: The next step destroys the ECR registry, and the `splat.tkpham.com` zone with all its DNS records. You cannot undo this step.
+WARNING: The next step destroys the ECR registry, and the platform hosted zone with all its DNS records. You cannot undo this step.
 
 5. Destroy the shared stack:
 
