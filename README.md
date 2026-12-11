@@ -28,9 +28,20 @@
 
 ## Architecture
 
-<p align="center">
-  <img src="docs/assets/splat-architecture.drawio.svg" alt="Splat target architecture">
-</p>
+[![Splat architecture](docs/assets/splat-architecture.drawio.png)](docs/assets/splat-architecture.drawio.png)
+
+Click the diagram to open it at full size.
+
+1. The `splat` CLI runs Terraform on your laptop. It builds the AWS side of the platform and installs Argo CD on the factory cluster.
+2. A developer pushes code to an app repo. Each component of the app is a folder with a `Dockerfile` and a `splat.yaml` file.
+3. A pull request or a merge starts the CI pipeline. It builds the image and stops if Trivy finds a critical vulnerability that has a fix.
+4. CI pushes the image to Amazon ECR, and Cosign signs it.
+5. Kargo sees the new image that a merge to `main` built.
+6. Kargo commits the release to the GitOps repo: to dev at once, and to prod after an approval.
+7. Argo CD reads the GitOps repo, and the pull requests that have the `preview` label.
+8. Argo CD deploys the apps to the dev and prod clusters, and a preview of each labelled pull request to dev. Kyverno lets only signed images run.
+9. End users open an app: Route 53 gives the address of the load balancer, and Envoy Gateway sends the request to the app.
+10. Grafana Alloy sends the metrics, logs and traces of each cluster to Grafana Cloud.
 
 ## Getting Started
 
