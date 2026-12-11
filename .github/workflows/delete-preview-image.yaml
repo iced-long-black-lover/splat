@@ -5,8 +5,8 @@ on:
   workflow_call:
 
 env:
-  AWS_REGION: ap-southeast-2
-  AWS_ACCOUNT_ID: "418272797740"
+  AWS_REGION: ${{ vars.SPLAT_AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ vars.SPLAT_AWS_ACCOUNT_ID }}
   ECR_REPOSITORY: splat-factory-artifacts-registry
 
 jobs:
