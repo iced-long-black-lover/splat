@@ -9,9 +9,10 @@ Use this guide to put an app repo on the platform and get a preview for a pull r
 
   | Variable | Value |
   | --- | --- |
-  | `AWS_REGION` | `ap-southeast-2` |
-  | `AWS_ACCOUNT_ID` | The factory account ID. Get it from the platform team. |
-  | `ECR_REPOSITORY` | `splat-factory-artifacts-registry` |
+  | `SPLAT_AWS_ACCOUNT_ID` | The factory account ID |
+  | `SPLAT_AWS_REGION` | The AWS region of the platform |
+
+  Get both values from the platform team.
 
 - The app repo has the two workflows from [splat-app-1](https://github.com/iced-long-black-lover/splat-app-1). Copy these files into `.github/workflows/`:
   - `build-publish-image.yaml` builds and pushes the images.
