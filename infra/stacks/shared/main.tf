@@ -80,6 +80,7 @@ resource "aws_iam_role_policy_attachment" "github_actions_ecr" {
 resource "aws_ecr_repository" "artifacts" {
   name                 = "${local.project.id}-artifacts-registry"
   image_tag_mutability = "MUTABLE"
+  force_delete         = true
 
   image_scanning_configuration {
     scan_on_push = true
@@ -91,6 +92,7 @@ resource "aws_ecr_repository" "artifacts" {
 resource "aws_ecr_repository" "backstage" {
   name                 = "${local.project.id}-backstage"
   image_tag_mutability = "MUTABLE"
+  force_delete         = true
 
   image_scanning_configuration {
     scan_on_push = true

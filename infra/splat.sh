@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# splat - a thin Terraform wrapper for the platform stacks.
+# splat - builds, changes and destroys the whole platform with one command.
 #
-# It mirrors the terraform CLI, so anything terraform accepts works here:
-#   splat <target> <terraform command> [terraform args...]
-# The wrapper only adds what terraform cannot know: which stack directories a
-# target means and the order to run them in. Workload stacks live in one
-# directory per environment, stacks/workload/<env>/, picked with -e.
+#   splat <init|plan|apply|destroy> [terraform args...]
+#
+# Each action runs on every stack in dependency order, and destroy runs in the
+# reverse order. destroy keeps the shared stack unless it gets --clean-up.
+# Before it runs, splat checks that each AWS profile in platform.yaml signs in
+# to the account that platform.yaml gives for it.
 set -euo pipefail
 
 # Prints the directory this script lives in, following symlinks, so splat can be
@@ -22,125 +23,91 @@ script_dir() {
 
 STACKS_DIR="$(script_dir)/stacks"
 CONFIG_MODULE_DIR="$(script_dir)/modules/config"
-VALID_ENVS=("dev" "prd")
-env="${SPLAT_ENV:-dev}"
-
-# Dependency order - each stack reads remote state from the ones before it.
-# The workload entry is resolved to stacks/workload/<env> by resolve_stack.
-BOOTSTRAP_ORDER=("shared" "workload" "factory")
+BUILD_ORDER=("shared" "workload/dev" "workload/prd" "factory")
+DESTROY_ORDER=("factory" "workload/prd" "workload/dev")
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'USAGE'
-Usage: splat [-e <env>] <target> <command> [terraform args...]
-       splat [-e <env>] bootstrap [terraform apply args...]
+Usage: splat <action> [terraform args...]
+       splat destroy [--clean-up] [terraform args...]
 
-Targets:
-  shared                stacks/shared - ECR, GitHub Actions role, preview DNS zone
-  factory               stacks/factory - network, factory cluster and ArgoCD
-  workload              stacks/workload/<env> - network and workload cluster
+Actions:
+  init      prepare every stack
+  plan      show the changes for every stack
+  apply     build or change every stack
+  destroy   destroy the clusters: factory, workload/prd, then workload/dev.
+            With --clean-up, also destroy the shared stack, which holds the
+            ECR images and the DNS zone
 
-Commands:
-  Any terraform command - init, plan, show, apply, output, destroy, ...
-  diff is an alias for plan. Extra arguments go to terraform unchanged.
-
-Bootstrap:
-  Runs init and apply on every stack in dependency order:
-  shared, workload, factory
-  To tear down, destroy in reverse: factory, workload, then shared.
-
-Options:
-  -e, --env <env>   workload environment - selects stacks/workload/<env>/
-                    (default: $SPLAT_ENV, or dev)
-
-Examples:
-  splat factory plan
-  splat -e dev workload apply -auto-approve
-  splat factory output -raw kubeconfig_command
-  splat bootstrap -auto-approve
+Stacks run in this order: shared, workload/dev, workload/prd, factory.
 USAGE
 }
 
-# Sets `stack` to the stack directory a target means. It sets a variable rather than
-# printing, so die exits the script instead of a subshell.
-# The workload target resolves to the selected environment's directory.
-resolve_stack() {
-  case "$1" in
-    shared | factory) stack=$1 ;;
-    workload) stack="workload/${env}" ;;
-    *) die "unknown target '$1' (run splat help)" ;;
-  esac
+read_config() {
+  terraform -chdir="$CONFIG_MODULE_DIR" console <<<"$1" | tr -d '"'
 }
 
-read_backend_flags() {
-  local flags
-  flags=$(terraform -chdir="$CONFIG_MODULE_DIR" console <<<'join(" ", [for key, value in local.state_backend : "-backend-config=${key}=${value}"])')
-  printf '%s' "${flags//\"/}"
+check_accounts() {
+  local accounts entry name profile expected actual
+  accounts=$(read_config 'join(" ", [for name, account in local.config.accounts : "${name}:${account.profile}:${account.id}"])') ||
+    die "cannot read platform.yaml"
+  for entry in $accounts; do
+    IFS=: read -r name profile expected <<<"$entry"
+    actual=$(aws sts get-caller-identity --profile "$profile" --query Account --output text 2>/dev/null) ||
+      die "${name}: cannot sign in with the AWS profile '${profile}'"
+    [[ "$actual" == "$expected" ]] ||
+      die "${name}: the AWS profile '${profile}' signs in to account ${actual}, but platform.yaml expects ${expected}"
+    log "${name}: profile '${profile}' signs in to the expected account"
+  done
 }
 
-# Runs one terraform command against one stack directory.
 run_stack() {
-  local stack=$1 command=$2
+  local stack=$1 action=$2
   shift 2
-  local dir="${STACKS_DIR}/${stack}"
-
-  [[ -d "$dir" ]] || die "stack directory not found: ${dir}"
-  if [[ "$command" == "init" ]]; then
+  if [[ "$action" == "init" ]]; then
     local backend_flags
-    backend_flags=$(read_backend_flags) || die "cannot read the backend settings from platform.yaml"
-    log "${stack}: backend settings read from platform.yaml"
+    backend_flags=$(read_config 'join(" ", [for key, value in local.state_backend : "-backend-config=${key}=${value}"])') ||
+      die "cannot read the state backend settings from platform.yaml"
     set -- "$@" $backend_flags
   fi
-  log "${stack}: terraform ${command} $*"
-  terraform -chdir="$dir" "$command" "$@"
+  log "${stack}: terraform ${action} $*"
+  terraform -chdir="${STACKS_DIR}/${stack}" "$action" "$@"
 }
 
-bootstrap() {
-  log "bootstrap: start [env ${env}]"
-  local target stack
-  for target in "${BOOTSTRAP_ORDER[@]}"; do
-    resolve_stack "$target"
-    run_stack "$stack" init
-    run_stack "$stack" apply "$@"
-  done
-  log "bootstrap: done - point kubectl at the factory cluster with:"
-  terraform -chdir="${STACKS_DIR}/factory" output -raw kubeconfig_command
-  echo
-}
+[[ $# -gt 0 ]] || { usage; exit 1; }
+action=$1
+shift
 
-# Global options come before the target, like terraform's -chdir.
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    -e | --env)
-      [[ $# -ge 2 ]] || die "$1 needs a value"
-      env=$2
-      shift 2
-      ;;
-    -h | --help | help)
-      usage
-      exit 0
-      ;;
-    *) break ;;
-  esac
+case "$action" in
+  init | plan | apply) stacks=("${BUILD_ORDER[@]}") ;;
+  destroy)
+    stacks=("${DESTROY_ORDER[@]}")
+    if [[ "${1:-}" == "--clean-up" ]]; then
+      stacks+=("shared")
+      shift
+    fi
+    ;;
+  -h | --help | help) usage; exit 0 ;;
+  *) die "unknown action '${action}' (run splat help)" ;;
+esac
+
+command -v terraform >/dev/null || die "terraform is not installed"
+command -v aws >/dev/null || die "the AWS CLI is not installed"
+check_accounts
+
+for stack in "${stacks[@]}"; do
+  run_stack "$stack" "$action" "$@"
+  if [[ "$action" == "plan" && "$stack" == "shared" && "$(terraform -chdir="${STACKS_DIR}/shared" output -json)" == "{}" ]]; then
+    log "the other stacks read values from the shared stack, which is not built yet: run splat apply to build the platform"
+    exit 0
+  fi
 done
 
-[[ " ${VALID_ENVS[*]} " == *" ${env} "* ]] || die "unknown environment '${env}' (expected: ${VALID_ENVS[*]})"
-[[ $# -gt 0 ]] || { usage; exit 1; }
-
-target=$1
-shift
-
-if [[ "$target" == "bootstrap" ]]; then
-  bootstrap "$@"
-  exit 0
+if [[ "$action" == "apply" ]]; then
+  log "done - point kubectl at the factory cluster with:"
+  terraform -chdir="${STACKS_DIR}/factory" output -raw kubeconfig_command
+  echo
 fi
-
-[[ $# -gt 0 ]] || die "missing terraform command (e.g. splat ${target} plan)"
-command=$1
-shift
-[[ "$command" == "diff" ]] && command="plan"
-
-resolve_stack "$target"
-run_stack "$stack" "$command" "$@"
