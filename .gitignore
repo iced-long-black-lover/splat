@@ -9,3 +9,5 @@ crash.log
 
 # Platform config
 platform.yaml
+
+node_modules/
