@@ -8,10 +8,10 @@ on:
 env:
   AWS_REGION: ap-southeast-2
   AWS_ACCOUNT_ID: "418272797740"
-  ECR_REPOSITORY: ssdp-factory-artifacts-registry
+  ECR_REPOSITORY: splat-factory-artifacts-registry
 
 jobs:
-  # Every folder with ssdp.yaml is one component, built from the Dockerfile next to it
+  # Every folder with splat.yaml is one component, built from the Dockerfile next to it
   discover:
     runs-on: ubuntu-latest
 
@@ -37,7 +37,7 @@ jobs:
           echo "Build ULID: ${ulid}"
           echo "ulid=${ulid}" >> "$GITHUB_OUTPUT"
 
-      # Fails here rather than in ArgoCD, where a bad ssdp.yaml blocks every repo's previews
+      # Fails here rather than in ArgoCD, where a bad splat.yaml blocks every repo's previews
       - name: Find and validate components
         id: find
         shell: bash
@@ -55,19 +55,19 @@ jobs:
               exit 1
             fi
             if [ ! -f "${dir}/Dockerfile" ]; then
-              echo "::error file=${file}::no Dockerfile next to ssdp.yaml"
+              echo "::error file=${file}::no Dockerfile next to splat.yaml"
               exit 1
             fi
             if jq -e --arg name "$name" 'any(.name == $name)' <<<"$components" >/dev/null; then
-              echo "::error file=${file}::name '${name}' is used by another ssdp.yaml"
+              echo "::error file=${file}::name '${name}' is used by another splat.yaml"
               exit 1
             fi
 
             components=$(jq -c --arg dir "$dir" --arg name "$name" '. + [{dir: $dir, name: $name}]' <<<"$components")
-          done < <(find . -name ssdp.yaml -not -path './.git/*' | sed 's|^\./||' | sort)
+          done < <(find . -name splat.yaml -not -path './.git/*' | sed 's|^\./||' | sort)
 
           if [ "$components" = "[]" ]; then
-            echo "::error::no ssdp.yaml found"
+            echo "::error::no splat.yaml found"
             exit 1
           fi
 

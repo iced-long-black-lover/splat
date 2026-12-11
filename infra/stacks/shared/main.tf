@@ -123,31 +123,31 @@ resource "aws_ecr_repository_policy" "artifacts" {
 
 # ------------------------------------ DNS ------------------------------------ 
 
-resource "aws_route53_zone" "ssdp" {
+resource "aws_route53_zone" "splat" {
   name = local.zone
 
   force_destroy = true
 }
 
-resource "aws_route53_record" "ssdp_soa" {
-  zone_id = aws_route53_zone.ssdp.zone_id
-  name    = aws_route53_zone.ssdp.name
+resource "aws_route53_record" "splat_soa" {
+  zone_id = aws_route53_zone.splat.zone_id
+  name    = aws_route53_zone.splat.name
   type    = "SOA"
   ttl     = 60
 
   allow_overwrite = true
 
   records = [
-    "${aws_route53_zone.ssdp.name_servers[0]}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"
+    "${aws_route53_zone.splat.name_servers[0]}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"
   ]
 }
 
-resource "aws_route53_record" "ssdp_delegation" {
+resource "aws_route53_record" "splat_delegation" {
   zone_id = module.config.dns.parent_zone_id
   name    = local.zone
   type    = "NS"
   ttl     = 300
-  records = aws_route53_zone.ssdp.name_servers
+  records = aws_route53_zone.splat.name_servers
 }
 
 # ------------------------------------ Cross-Account Access ------------------------------------ 
@@ -181,7 +181,7 @@ resource "aws_iam_role_policy" "workload_dns" {
       {
         Effect   = "Allow"
         Action   = "route53:ChangeResourceRecordSets"
-        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.splat.zone_id}"
         Condition = {
           "ForAllValues:StringLike" = {
             "route53:ChangeResourceRecordSetsNormalizedRecordNames" = local.dns_scopes[each.key].allow
@@ -194,7 +194,7 @@ resource "aws_iam_role_policy" "workload_dns" {
       {
         Effect   = "Allow"
         Action   = ["route53:ListResourceRecordSets", "route53:ListTagsForResources"]
-        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.splat.zone_id}"
       },
       {
         Effect   = "Allow"
@@ -210,7 +210,7 @@ resource "aws_iam_role_policy" "workload_dns" {
       {
         Effect   = "Deny"
         Action   = "route53:ChangeResourceRecordSets"
-        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.ssdp.zone_id}"
+        Resource = "arn:aws:route53:::hostedzone/${aws_route53_zone.splat.zone_id}"
         Condition = {
           "ForAnyValue:StringLike" = {
             "route53:ChangeResourceRecordSetsNormalizedRecordNames" = local.dns_scopes[each.key].deny

@@ -33,9 +33,9 @@ Kargo will promote the image of each `main` build from dev to prod. The dev stag
 
 | Repo | Holds |
 | --- | --- |
-| self-service-developer-platform (this repo) | The Terraform that builds the AWS resources of the platform and installs ArgoCD. |
-| [self-service-developer-platform-gitops](https://github.com/iced-long-black-lover/self-service-developer-platform-gitops) | The state of the clusters: the add-ons, the ApplicationSet for previews and the Helm charts. |
-| [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1), [self-service-developer-platform-app-2](https://github.com/iced-long-black-lover/self-service-developer-platform-app-2) | Example apps. Each app follows the contract: a `Dockerfile` and an `ssdp.yaml` file. |
+| splat (this repo) | The Terraform that builds the AWS resources of the platform and installs ArgoCD. |
+| [splat-gitops](https://github.com/iced-long-black-lover/splat-gitops) | The state of the clusters: the add-ons, the ApplicationSet for previews and the Helm charts. |
+| [splat-app-1](https://github.com/iced-long-black-lover/splat-app-1), [splat-app-2](https://github.com/iced-long-black-lover/splat-app-2) | Example apps. Each app follows the contract: a `Dockerfile` and an `splat.yaml` file. |
 
 ArgoCD syncs the GitOps repo. A change merged to `main` in that repo gets to the clusters without a Terraform run.
 
@@ -58,7 +58,7 @@ infra/
     dns/                  # IRSA roles that let external-dns and cert-manager change DNS records
     policy/               # IRSA role that lets Kyverno read image signatures from ECR
     secrets/              # IRSA role that lets External Secrets Operator read Secrets Manager
-  ssdp.sh                 # Terraform wrapper that runs stacks in order and picks the environment
+  splat.sh                 # Terraform wrapper that runs stacks in order and picks the environment
 docs/                     # guides and design docs
 docs/assets/              # architecture diagrams (draw.io)
 ```

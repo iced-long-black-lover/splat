@@ -26,6 +26,6 @@ You must apply the stacks in this order:
 2. `workload/<env>`. In dev, it reads the preview zone and the DNS role from `shared`. The prd stack reads no other stack.
 3. `factory`. It reads the ECR registry from `shared` for Kargo. It also reads the endpoints, the ArgoCD deploy roles and the preview add-on settings of the workload clusters, and registers the clusters with ArgoCD.
 
-`ssdp bootstrap` uses this order. To remove the platform, destroy the stacks in the reverse order: `factory`, each `workload/<env>`, then `shared`.
+`splat bootstrap` uses this order. To remove the platform, destroy the stacks in the reverse order: `factory`, each `workload/<env>`, then `shared`.
 
 You can destroy the factory and workload stacks and build them again with no change to `shared`. This lets you remove the clusters to save cost, and keep the registry, the DNS zone and the CI role.

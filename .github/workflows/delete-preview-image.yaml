@@ -7,7 +7,7 @@ on:
 env:
   AWS_REGION: ap-southeast-2
   AWS_ACCOUNT_ID: "418272797740"
-  ECR_REPOSITORY: ssdp-factory-artifacts-registry
+  ECR_REPOSITORY: splat-factory-artifacts-registry
 
 jobs:
   delete-images:

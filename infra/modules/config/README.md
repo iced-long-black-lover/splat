@@ -5,7 +5,7 @@ This module reads `platform.yaml` at the root of the repo, checks it, and gives 
 `platform.yaml` is not in git. To make it, copy `platform.example.yaml` and set your own values.
 
 > [!NOTE]
-> We use this module to read and check the values of `platform.yaml` in one place and for use by every stack. For example, an account ID that is not 12 digits stops every stack with the same error. `ssdp` also reads the state backend settings from this module.
+> We use this module to read and check the values of `platform.yaml` in one place and for use by every stack. For example, an account ID that is not 12 digits stops every stack with the same error. `splat` also reads the state backend settings from this module.
 
 ## Checks
 
@@ -19,10 +19,10 @@ The module has no providers and no resources. Thus Terraform knows its values be
 
 Terraform sets up the state backend first, before it reads any module. Thus the `backend "s3"` block of a stack cannot use the values of this module, and must get them when `init` runs. The block holds only the `key` of the state file.
 
-`ssdp` reads the bucket, the profile and the region from this module and passes them to `terraform init`. For example, `ssdp factory init` runs:
+`splat` reads the bucket, the profile and the region from this module and passes them to `terraform init`. For example, `splat factory init` runs:
 
 ```bash
 terraform init -backend-config=bucket=<state_bucket> -backend-config=profile=<factory profile> -backend-config=region=<region>
 ```
 
-Run `init` through `ssdp`, not with `terraform init`.
+Run `init` through `splat`, not with `terraform init`.

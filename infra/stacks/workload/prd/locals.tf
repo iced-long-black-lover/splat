@@ -21,7 +21,7 @@ locals {
   }
 
   project = {
-    id = "ssdp-workload"
+    id = "splat-workload"
   }
 
   tags = {

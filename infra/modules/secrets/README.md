@@ -10,9 +10,9 @@ The role can only read secrets (`GetSecretValue` and `DescribeSecret`) whose nam
 
 | Stack | Secret prefixes |
 | --- | --- |
-| factory | `ssdp/factory/` |
-| workload/dev | `ssdp/dev/`, `ssdp/preview/`, `ssdp/platform/` |
-| workload/prd | `ssdp/prd/`, `ssdp/platform/` |
+| factory | `splat/factory/` |
+| workload/dev | `splat/dev/`, `splat/preview/`, `splat/platform/` |
+| workload/prd | `splat/prd/`, `splat/platform/` |
 
 > [!NOTE]
-> Name each secret `ssdp/<env>/<consumer>/<what>`, for example `ssdp/factory/backstage/github-app`, so it falls under the right prefix. The role has no `kms:Decrypt` permission, so the secrets must be encrypted with the default AWS managed key.
+> Name each secret `splat/<env>/<consumer>/<what>`, for example `splat/factory/backstage/github-app`, so it falls under the right prefix. The role has no `kms:Decrypt` permission, so the secrets must be encrypted with the default AWS managed key.

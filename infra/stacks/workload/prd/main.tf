@@ -100,5 +100,5 @@ module "secrets" {
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn
   oidc_issuer       = module.cluster.oidc_issuer
-  secret_prefixes   = ["ssdp/${local.env}/", "ssdp/platform/"]
+  secret_prefixes   = ["splat/${local.env}/", "splat/platform/"]
 }

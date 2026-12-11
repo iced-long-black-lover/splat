@@ -7,7 +7,7 @@ locals {
     prd     = ["cert-manager", "cert-issuer", "external-dns", "envoy-gateway", "gateway", "kyverno", "kyverno-policies", "karpenter", "karpenter-nodes", "metrics-server", "external-secrets", "k8s-monitoring"]
   }
   addon_labels = {
-    for kind, names in local.addons : kind => { for name in names : "addons.ssdp.io/${name}" => "enabled" }
+    for kind, names in local.addons : kind => { for name in names : "addons.splat.io/${name}" => "enabled" }
   }
 
   workload_clusters = {
@@ -19,7 +19,7 @@ locals {
 
       labels = try(state.outputs.addon_settings, null) == null ? {} : local.addon_labels[env]
       annotations = try(state.outputs.addon_settings, null) == null ? {} : {
-        for key, value in state.outputs.addon_settings : "ssdp.io/${replace(key, "_", "-")}" => value
+        for key, value in state.outputs.addon_settings : "splat.io/${replace(key, "_", "-")}" => value
       }
     } if try(state.outputs.cluster_name, null) != null
   }
@@ -29,8 +29,8 @@ locals {
   github_org_url = "https://github.com/${module.config.github.org}"
 
   project = {
-    id              = "ssdp-factory"
-    gitops_repo_url = "${local.github_org_url}/self-service-developer-platform-gitops"
+    id              = "splat-factory"
+    gitops_repo_url = "${local.github_org_url}/splat-gitops"
   }
 
   tags = {

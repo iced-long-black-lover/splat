@@ -8,10 +8,10 @@ The table shows the five steps from the label to the preview page.
 
 | # | Who acts | What it sees | What it makes |
 | --- | --- | --- | --- |
-| 1 | ArgoCD ApplicationSet controller | A pull request with the `preview` label, in any repo of the organization. It reads GitHub every 60 seconds. | One `Application` for each `ssdp.yaml` file at the latest commit of the pull request. |
+| 1 | ArgoCD ApplicationSet controller | A pull request with the `preview` label, in any repo of the organization. It reads GitHub every 60 seconds. | One `Application` for each `splat.yaml` file at the latest commit of the pull request. |
 | 2 | ArgoCD application controller | The new `Application` | The `preview-<repo>-<number>` namespace, and a Deployment and a Service for the image of the pull request. If `expose` is `true`, also an `Ingress`. |
 | 3 | ingress-nginx | An `Ingress` with `ingressClassName: nginx` | A routing rule on the shared load balancer. It writes the address of the load balancer into the `status` of the Ingress. |
-| 4 | external-dns | That `status` address | An `A` record for `pr-<number>-<name>-<repo>.preview.ssdp.tkpham.com` in Route53. |
+| 4 | external-dns | That `status` address | An `A` record for `pr-<number>-<name>-<repo>.preview.splat.tkpham.com` in Route53. |
 | 5 | Your browser | The DNS name resolves, and ingress-nginx terminates TLS | The preview page. |
 
 <!-- TODO(owner): the old README said "roughly 60-90 seconds from label to page". The code cannot confirm it. Add it back if you measured it. -->
@@ -22,13 +22,13 @@ Each controller in steps 1 to 4 watches for one kind of input, and acts when tha
 
 ## One certificate for all previews
 
-The platform does not make a certificate for each pull request. cert-manager gets one wildcard certificate for `*.preview.ssdp.tkpham.com` from Let's Encrypt, one time. ingress-nginx uses it as its default certificate. All previews use the same certificate, so a pull request does not wait for a new certificate.
+The platform does not make a certificate for each pull request. cert-manager gets one wildcard certificate for `*.preview.splat.tkpham.com` from Let's Encrypt, one time. ingress-nginx uses it as its default certificate. All previews use the same certificate, so a pull request does not wait for a new certificate.
 
 ## What happens when the pull request closes
 
 1. The ApplicationSet deletes the `Application` of each component.
 2. The ArgoCD finalizer deletes the Deployment, the Service and the Ingress.
-3. external-dns deletes the DNS record. It runs with `policy: sync` on its own `ssdp.tkpham.com` zone, so it has permission to delete records.
+3. external-dns deletes the DNS record. It runs with `policy: sync` on its own `splat.tkpham.com` zone, so it has permission to delete records.
 4. The `delete-preview-image.yaml` workflow in the app repo deletes the images of the pull request from the ECR registry.
 
 The namespace stays. See [Known limits](#known-limits).
@@ -39,7 +39,7 @@ The table shows the platform parts in the order that they act.
 
 | Part | Where it runs | What it does |
 | --- | --- | --- |
-| `ssdp.yaml` file | App repo | Each folder with this file and a `Dockerfile` is one component. The file sets the name, the port and the size. |
+| `splat.yaml` file | App repo | Each folder with this file and a `Dockerfile` is one component. The file sets the name, the port and the size. |
 | Pull request label | GitHub | A developer adds the `preview` label. The label starts the workflow. |
 | Build workflow | GitHub Actions | The workflow builds the container image. Then the workflow sends the image to the ECR registry. |
 | ECR registry | Factory account | The registry keeps the image. The image tag contains the repo name, the pull request number, the component name and the commit. |

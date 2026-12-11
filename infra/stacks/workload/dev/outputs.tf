@@ -30,7 +30,7 @@ output "addon_settings" {
     dev_domain                = "dev.${module.config.dns.zone}"
     zone_domain               = module.config.dns.zone
     region                    = local.region
-    hosted_zone_id            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
+    hosted_zone_id            = data.terraform_remote_state.shared.outputs.splat_hosted_zone_id
     dns_role_arn              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns[local.env]
     external_dns_role_arn     = module.dns.external_dns_role_arn
     cert_manager_role_arn     = module.dns.cert_manager_role_arn
@@ -42,6 +42,6 @@ output "addon_settings" {
     node_role_arn             = module.cluster.node_role_arn
     env                       = local.env
 
-    txt_owner_id = "ssdp-workload-${local.env}"
+    txt_owner_id = "splat-workload-${local.env}"
   }
 }

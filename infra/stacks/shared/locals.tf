@@ -26,7 +26,7 @@ locals {
   }
 
   project = {
-    id = "ssdp-factory"
+    id = "splat-factory"
   }
 
   tags = {

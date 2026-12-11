@@ -60,18 +60,18 @@ module "gitops" {
     name   = "factory"
     labels = local.addon_labels.factory
     annotations = {
-      "ssdp.io/env"                       = "factory"
-      "ssdp.io/kargo-controller-role-arn" = module.promotion.controller_role_arn
-      "ssdp.io/cluster-name"              = module.cluster.cluster_name
-      "ssdp.io/region"                    = module.config.region
-      "ssdp.io/zone-domain"               = module.config.dns.zone
-      "ssdp.io/platform-domain"           = "platform.${module.config.dns.zone}"
-      "ssdp.io/hosted-zone-id"            = data.terraform_remote_state.shared.outputs.ssdp_hosted_zone_id
-      "ssdp.io/dns-role-arn"              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
-      "ssdp.io/external-dns-role-arn"     = module.dns.external_dns_role_arn
-      "ssdp.io/cert-manager-role-arn"     = module.dns.cert_manager_role_arn
-      "ssdp.io/txt-owner-id"              = "ssdp-factory"
-      "ssdp.io/external-secrets-role-arn" = module.secrets.controller_role_arn
+      "splat.io/env"                       = "factory"
+      "splat.io/kargo-controller-role-arn" = module.promotion.controller_role_arn
+      "splat.io/cluster-name"              = module.cluster.cluster_name
+      "splat.io/region"                    = module.config.region
+      "splat.io/zone-domain"               = module.config.dns.zone
+      "splat.io/platform-domain"           = "platform.${module.config.dns.zone}"
+      "splat.io/hosted-zone-id"            = data.terraform_remote_state.shared.outputs.splat_hosted_zone_id
+      "splat.io/dns-role-arn"              = data.terraform_remote_state.shared.outputs.workload_dns_role_arns["factory"]
+      "splat.io/external-dns-role-arn"     = module.dns.external_dns_role_arn
+      "splat.io/cert-manager-role-arn"     = module.dns.cert_manager_role_arn
+      "splat.io/txt-owner-id"              = "splat-factory"
+      "splat.io/external-secrets-role-arn" = module.secrets.controller_role_arn
     }
   }
 
@@ -155,5 +155,5 @@ module "secrets" {
   name              = local.project.id
   oidc_provider_arn = module.cluster.oidc_provider_arn
   oidc_issuer       = module.cluster.oidc_issuer
-  secret_prefixes   = ["ssdp/factory/"]
+  secret_prefixes   = ["splat/factory/"]
 }

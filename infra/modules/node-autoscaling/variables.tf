@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Prefix for resource names, e.g. ssdp-dev"
+  description = "Prefix for resource names, e.g. splat-dev"
   type        = string
 }
 

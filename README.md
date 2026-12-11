@@ -29,7 +29,7 @@
 ## Architecture
 
 <p align="center">
-  <img src="docs/assets/ssdp-architecture.drawio.svg" alt="Splat target architecture">
+  <img src="docs/assets/splat-architecture.drawio.svg" alt="Splat target architecture">
 </p>
 
 ## Getting Started

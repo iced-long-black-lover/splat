@@ -11,19 +11,19 @@ Use this guide to put an app repo on the platform and get a preview for a pull r
   | --- | --- |
   | `AWS_REGION` | `ap-southeast-2` |
   | `AWS_ACCOUNT_ID` | The factory account ID. Get it from the platform team. |
-  | `ECR_REPOSITORY` | `ssdp-factory-artifacts-registry` |
+  | `ECR_REPOSITORY` | `splat-factory-artifacts-registry` |
 
-- The app repo has the two workflows from [self-service-developer-platform-app-1](https://github.com/iced-long-black-lover/self-service-developer-platform-app-1). Copy these files into `.github/workflows/`:
+- The app repo has the two workflows from [splat-app-1](https://github.com/iced-long-black-lover/splat-app-1). Copy these files into `.github/workflows/`:
   - `build-publish-image.yaml` builds and pushes the images.
   - `delete-preview-image.yaml` deletes the preview images when the pull request closes.
 
 ## Add a component
 
-A component is one folder that holds a `Dockerfile` and an `ssdp.yaml` file. An app repo can have more than one component.
+A component is one folder that holds a `Dockerfile` and an `splat.yaml` file. An app repo can have more than one component.
 
 1. Make a folder for the component, for example `web/`.
 2. Put the `Dockerfile` of the component in the folder. CI uses the folder as the build context.
-3. Put an `ssdp.yaml` file next to the `Dockerfile`:
+3. Put an `splat.yaml` file next to the `Dockerfile`:
 
    ```yaml
    name: web
@@ -31,7 +31,7 @@ A component is one folder that holds a `Dockerfile` and an `ssdp.yaml` file. An 
    expose: true
    ```
 
-For all the fields, see the [ssdp.yaml reference](ssdp-yaml.md).
+For all the fields, see the [splat.yaml reference](splat-yaml.md).
 
 ## Get a preview
 
@@ -40,7 +40,7 @@ For all the fields, see the [ssdp.yaml reference](ssdp-yaml.md).
 3. If the repo has no `preview` label, make the label in GitHub.
 4. Add the `preview` label to the pull request.
 5. Wait for the build workflow to complete.
-6. If the component sets `expose: true`, open `https://pr-<number>-<name>-<repo>.preview.ssdp.tkpham.com`. Use the pull request number, the component name and the repo name.
+6. If the component sets `expose: true`, open `https://pr-<number>-<name>-<repo>.preview.splat.tkpham.com`. Use the pull request number, the component name and the repo name.
 
 The URL can fail for some minutes after the build. ArgoCD reads GitHub every 60 seconds, and the DNS record needs more time after that.
 

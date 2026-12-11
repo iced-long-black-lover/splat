@@ -1,6 +1,6 @@
 # Build the platform
 
-Use this guide to build the platform in your AWS accounts, operate it each day and destroy it. The factory account runs ArgoCD and Kargo and holds the image registry. See [Architecture](architecture.md). The `ssdp` command runs Terraform on the stacks of this repo in the correct order.
+Use this guide to build the platform in your AWS accounts, operate it each day and destroy it. The factory account runs ArgoCD and Kargo and holds the image registry. See [Architecture](architecture.md). The `splat` command runs Terraform on the stacks of this repo in the correct order.
 
 The code contains the AWS accounts, the domain and the GitHub organization of the author. Before you build the platform in your own accounts, change these values. See [Change the account values](#change-the-account-values).
 
@@ -21,7 +21,7 @@ The code contains the AWS accounts, the domain and the GitHub organization of th
 - An S3 bucket in the factory account for the Terraform state. Terraform does not make this bucket.
 - A GitHub OIDC provider for `https://token.actions.githubusercontent.com` in the factory account. The `shared` stack reads this provider, and does not make it.
 - A Route53 hosted zone that you control. The `shared` stack makes a child zone and adds an `NS` record for it into this zone.
-- A GitHub personal access token. ArgoCD uses the token to read the repos and the pull requests of the GitHub organization. `ssdp bootstrap` asks for it.
+- A GitHub personal access token. ArgoCD uses the token to read the repos and the pull requests of the GitHub organization. `splat bootstrap` asks for it.
 
 <!-- TODO(owner): list the exact GitHub token scopes or fine-grained permissions that ArgoCD needs. -->
 
@@ -46,28 +46,28 @@ Then change these values in this repo:
 | Each `terraform.tf` in `infra/stacks/`, and `infra/stacks/factory/main.tf` and `infra/stacks/workload/dev/main.tf` | The state bucket `platform-state-418272797740-ap-southeast-2-an` |
 | `infra/stacks/workload/dev/locals.tf`, `infra/stacks/workload/prd/locals.tf` | `account_id` and `management_account_id` |
 | `infra/stacks/shared/locals.tf` | `workload_account_ids` |
-| `infra/stacks/shared/main.tf` | The GitHub organization in `repo:iced-long-black-lover@333636200/*:*`, the zone name `ssdp.tkpham.com` and the parent zone ID `Z00976962HIKMBIBL8734` |
-| `infra/stacks/workload/dev/outputs.tf` | The domains `preview.ssdp.tkpham.com`, `dev.ssdp.tkpham.com` and `ssdp.tkpham.com` |
+| `infra/stacks/shared/main.tf` | The GitHub organization in `repo:iced-long-black-lover@333636200/*:*`, the zone name `splat.tkpham.com` and the parent zone ID `Z00976962HIKMBIBL8734` |
+| `infra/stacks/workload/dev/outputs.tf` | The domains `preview.splat.tkpham.com`, `dev.splat.tkpham.com` and `splat.tkpham.com` |
 | `infra/stacks/factory/main.tf` | `git_credentials_url` and `git_username` |
 | `infra/stacks/factory/variables.tf` | `gitops_repo_url`. Set it to the URL of your copy of the GitOps repo. |
 
 If your AWS profiles have other names, change each `personal-management`, `personal-dev` and `personal-prd` in `infra/stacks/`.
 
-## Install ssdp
+## Install splat
 
 Do one of these, from the root of this repo:
 
-- Link `infra/ssdp.sh` into a folder on your `PATH`:
+- Link `infra/splat.sh` into a folder on your `PATH`:
 
   ```bash
   mkdir -p ~/.local/bin
-  ln -sf "$PWD/infra/ssdp.sh" ~/.local/bin/ssdp   # ~/.local/bin must be on your PATH
+  ln -sf "$PWD/infra/splat.sh" ~/.local/bin/splat   # ~/.local/bin must be on your PATH
   ```
 
 - Add an alias to your shell profile:
 
   ```bash
-  echo "alias ssdp=\"$PWD/infra/ssdp.sh\"" >> ~/.zshrc
+  echo "alias splat=\"$PWD/infra/splat.sh\"" >> ~/.zshrc
   ```
 
 ## Build everything
@@ -75,12 +75,12 @@ Do one of these, from the root of this repo:
 1. Run the bootstrap command:
 
    ```bash
-   ssdp bootstrap
+   splat bootstrap
    ```
 
    The command runs `init` and `apply` on the `shared`, `workload` and `factory` stacks, in that order. For the reason, see [Terraform stacks](design/terraform-stacks.md).
 
-   Terraform asks you to approve each of the three applies. To skip the approvals, run `ssdp bootstrap -auto-approve`.
+   Terraform asks you to approve each of the three applies. To skip the approvals, run `splat bootstrap -auto-approve`.
 
 2. When Terraform asks for `git_pat`, type your GitHub personal access token. This prompt comes during the `factory` stack, at the end of the run.
 
@@ -95,10 +95,10 @@ Do one of these, from the root of this repo:
 5. Optional: get the Kargo admin password:
 
    ```bash
-   ssdp factory output -raw kargo_admin_password
+   splat factory output -raw kargo_admin_password
    ```
 
-To print the `kubectl` command again, run `ssdp factory output -raw kubeconfig_command`.
+To print the `kubectl` command again, run `splat factory output -raw kubeconfig_command`.
 
 ## Add prod
 
@@ -107,35 +107,35 @@ The bootstrap builds only the dev environment. The factory registers only the en
 1. Build the prod workload stack:
 
    ```bash
-   ssdp -e prd workload apply
+   splat -e prd workload apply
    ```
 
 2. Add `"prd"` to `workload_envs` in `infra/stacks/factory/variables.tf`.
 3. Apply the factory stack again:
 
    ```bash
-   ssdp factory apply
+   splat factory apply
    ```
 
 ## Daily use
 
-`ssdp` uses the same commands as the Terraform CLI:
+`splat` uses the same commands as the Terraform CLI:
 
 ```
-ssdp [-e <env>] <target> <terraform command> [terraform args...]
+splat [-e <env>] <target> <terraform command> [terraform args...]
 ```
 
 - Targets: `shared`, `factory` and `workload`. Each target is one stack.
-- Commands: any Terraform command, for example `init`, `plan`, `show`, `apply`, `output` or `destroy`. `diff` is an alias for `plan`. `ssdp` sends all the arguments after the command to Terraform with no change.
-- Environment: `-e <env>` or the `SSDP_ENV` variable selects the `infra/stacks/workload/<env>/` folder for the `workload` target. The values are `dev` and `prd`. The default is `dev`.
+- Commands: any Terraform command, for example `init`, `plan`, `show`, `apply`, `output` or `destroy`. `diff` is an alias for `plan`. `splat` sends all the arguments after the command to Terraform with no change.
+- Environment: `-e <env>` or the `SPLAT_ENV` variable selects the `infra/stacks/workload/<env>/` folder for the `workload` target. The values are `dev` and `prd`. The default is `dev`.
 
 Examples:
 
 ```bash
-ssdp factory plan
-ssdp workload apply -auto-approve
-ssdp -e prd workload show
-ssdp factory output -raw kubeconfig_command
+splat factory plan
+splat workload apply -auto-approve
+splat -e prd workload show
+splat factory output -raw kubeconfig_command
 ```
 
 ## Save cost
@@ -145,19 +145,19 @@ To stop paying for the clusters, destroy the factory and workload stacks and kee
 1. Destroy the factory stack:
 
    ```bash
-   ssdp factory destroy
+   splat factory destroy
    ```
 
 2. Destroy the dev workload stack:
 
    ```bash
-   ssdp workload destroy
+   splat workload destroy
    ```
 
 3. If you added prod, destroy the prod workload stack:
 
    ```bash
-   ssdp -e prd workload destroy
+   splat -e prd workload destroy
    ```
 
 To build the stacks again:
@@ -165,14 +165,14 @@ To build the stacks again:
 1. If you added prod and want to keep it, build the prod workload stack first:
 
    ```bash
-   ssdp -e prd workload apply
+   splat -e prd workload apply
    ```
 
-   `ssdp bootstrap` builds only the dev workload stack. The factory reads the state of each environment in `workload_envs`, so the prod state must exist.
+   `splat bootstrap` builds only the dev workload stack. The factory reads the state of each environment in `workload_envs`, so the prod state must exist.
 
 2. If you added prod and do not want it now, delete `"prd"` from `workload_envs` in `infra/stacks/factory/variables.tf`.
 
-3. Run `ssdp bootstrap`.
+3. Run `splat bootstrap`.
 
 ## Destroy the platform
 
@@ -181,29 +181,29 @@ Destroy the stacks in the reverse of the build order:
 1. Destroy the factory stack:
 
    ```bash
-   ssdp factory destroy
+   splat factory destroy
    ```
 
 2. If you added prod, destroy the prod workload stack:
 
    ```bash
-   ssdp -e prd workload destroy
+   splat -e prd workload destroy
    ```
 
 3. Destroy the dev workload stack:
 
    ```bash
-   ssdp workload destroy
+   splat workload destroy
    ```
 
-4. Delete all images from the ECR registry. In the Amazon ECR console of the factory account, open the `ssdp-factory-artifacts-registry` repository, select all images and delete them.
+4. Delete all images from the ECR registry. In the Amazon ECR console of the factory account, open the `splat-factory-artifacts-registry` repository, select all images and delete them.
 
    The ECR registry has no `force_delete` setting, so Terraform cannot destroy it while it holds images.
 
-WARNING: The next step destroys the ECR registry, and the `ssdp.tkpham.com` zone with all its DNS records. You cannot undo this step.
+WARNING: The next step destroys the ECR registry, and the `splat.tkpham.com` zone with all its DNS records. You cannot undo this step.
 
 5. Destroy the shared stack:
 
    ```bash
-   ssdp shared destroy
+   splat shared destroy
    ```

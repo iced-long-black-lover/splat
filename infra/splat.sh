@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# ssdp - a thin Terraform wrapper for the platform stacks.
+# splat - a thin Terraform wrapper for the platform stacks.
 #
 # It mirrors the terraform CLI, so anything terraform accepts works here:
-#   ssdp <target> <terraform command> [terraform args...]
+#   splat <target> <terraform command> [terraform args...]
 # The wrapper only adds what terraform cannot know: which stack directories a
 # target means and the order to run them in. Workload stacks live in one
 # directory per environment, stacks/workload/<env>/, picked with -e.
 set -euo pipefail
 
-# Prints the directory this script lives in, following symlinks, so ssdp can be
+# Prints the directory this script lives in, following symlinks, so splat can be
 # linked onto PATH and still find the stacks next to the real file.
 script_dir() {
   local src="${BASH_SOURCE[0]}" dir
@@ -23,7 +23,7 @@ script_dir() {
 STACKS_DIR="$(script_dir)/stacks"
 CONFIG_MODULE_DIR="$(script_dir)/modules/config"
 VALID_ENVS=("dev" "prd")
-env="${SSDP_ENV:-dev}"
+env="${SPLAT_ENV:-dev}"
 
 # Dependency order - each stack reads remote state from the ones before it.
 # The workload entry is resolved to stacks/workload/<env> by resolve_stack.
@@ -34,8 +34,8 @@ die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'USAGE'
-Usage: ssdp [-e <env>] <target> <command> [terraform args...]
-       ssdp [-e <env>] bootstrap [terraform apply args...]
+Usage: splat [-e <env>] <target> <command> [terraform args...]
+       splat [-e <env>] bootstrap [terraform apply args...]
 
 Targets:
   shared                stacks/shared - ECR, GitHub Actions role, preview DNS zone
@@ -53,13 +53,13 @@ Bootstrap:
 
 Options:
   -e, --env <env>   workload environment - selects stacks/workload/<env>/
-                    (default: $SSDP_ENV, or dev)
+                    (default: $SPLAT_ENV, or dev)
 
 Examples:
-  ssdp factory plan
-  ssdp -e dev workload apply -auto-approve
-  ssdp factory output -raw kubeconfig_command
-  ssdp bootstrap -auto-approve
+  splat factory plan
+  splat -e dev workload apply -auto-approve
+  splat factory output -raw kubeconfig_command
+  splat bootstrap -auto-approve
 USAGE
 }
 
@@ -70,7 +70,7 @@ resolve_stack() {
   case "$1" in
     shared | factory) stack=$1 ;;
     workload) stack="workload/${env}" ;;
-    *) die "unknown target '$1' (run ssdp help)" ;;
+    *) die "unknown target '$1' (run splat help)" ;;
   esac
 }
 
@@ -137,7 +137,7 @@ if [[ "$target" == "bootstrap" ]]; then
   exit 0
 fi
 
-[[ $# -gt 0 ]] || die "missing terraform command (e.g. ssdp ${target} plan)"
+[[ $# -gt 0 ]] || die "missing terraform command (e.g. splat ${target} plan)"
 command=$1
 shift
 [[ "$command" == "diff" ]] && command="plan"

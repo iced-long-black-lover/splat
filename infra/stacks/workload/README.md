@@ -23,7 +23,7 @@ The factory reads the outputs of each stack to register its cluster with Argo CD
 | Bastion | No | Yes |
 | Private subnets | `/19` | `/20` |
 | Domains | `dev.<zone>`, `preview.<zone>` | `<zone>` |
-| Secret prefixes | `ssdp/dev/`, `ssdp/preview/`, `ssdp/platform/` | `ssdp/prd/`, `ssdp/platform/` |
+| Secret prefixes | `splat/dev/`, `splat/preview/`, `splat/platform/` | `splat/prd/`, `splat/platform/` |
 
 - Development uses one node to keep the cost low, and node autoscaling adds nodes when pods need them. Production uses two nodes across the two zones for availability.
 - The API server of the production cluster is private for better security. Admins reach it through the bastion, and Argo CD reaches it from the factory VPC through the peering.

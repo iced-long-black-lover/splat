@@ -1,6 +1,6 @@
-# ssdp.yaml reference
+# splat.yaml reference
 
-Each folder that holds an `ssdp.yaml` file and a `Dockerfile` is one component. The `ssdp.yaml` file tells the platform how to run the image of the component.
+Each folder that holds an `splat.yaml` file and a `Dockerfile` is one component. The `splat.yaml` file tells the platform how to run the image of the component.
 
 ## Fields
 
@@ -17,12 +17,12 @@ The preview chart rejects any other field.
 
 ## Checks in CI
 
-The build workflow checks each `ssdp.yaml` file before it builds an image. The workflow fails if one of these conditions is true:
+The build workflow checks each `splat.yaml` file before it builds an image. The workflow fails if one of these conditions is true:
 
 - The `name` does not match `^[a-z]([a-z0-9-]{0,13}[a-z0-9])?$`.
-- The folder has no `Dockerfile` next to the `ssdp.yaml` file.
-- Two `ssdp.yaml` files in the repo have the same `name`.
-- The repo has no `ssdp.yaml` file.
+- The folder has no `Dockerfile` next to the `splat.yaml` file.
+- Two `splat.yaml` files in the repo have the same `name`.
+- The repo has no `splat.yaml` file.
 
 ## Names the platform makes
 
@@ -30,7 +30,7 @@ The build workflow checks each `ssdp.yaml` file before it builds an image. The w
 | --- | --- |
 | Image tag for a pull request | `<repo>-pr-<number>-<name>-<head sha>` |
 | Image tag for `main` | `<ulid>-<repo>-<name>-<sha>` |
-| Preview URL | `https://pr-<number>-<name>-<repo>.preview.ssdp.tkpham.com` |
+| Preview URL | `https://pr-<number>-<name>-<repo>.preview.splat.tkpham.com` |
 | Preview namespace | `preview-<repo>-<number>` |
 
 All the components of one pull request share one namespace. They can call each other by `name`.

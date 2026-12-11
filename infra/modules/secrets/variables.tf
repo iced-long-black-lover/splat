@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Prefix for resource names, e.g. ssdp-workload"
+  description = "Prefix for resource names, e.g. splat-workload"
   type        = string
 }
 
@@ -14,6 +14,6 @@ variable "oidc_issuer" {
 }
 
 variable "secret_prefixes" {
-  description = "Name prefixes of the Secrets Manager secrets the cluster may read, e.g. [\"ssdp/dev/\"]"
+  description = "Name prefixes of the Secrets Manager secrets the cluster may read, e.g. [\"splat/dev/\"]"
   type        = list(string)
 }

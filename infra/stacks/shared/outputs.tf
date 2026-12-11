@@ -13,9 +13,9 @@ output "backstage_repository_url" {
   value       = aws_ecr_repository.backstage.repository_url
 }
 
-output "ssdp_hosted_zone_id" {
+output "splat_hosted_zone_id" {
   description = "Zone that preview and dev hostnames are created in"
-  value       = aws_route53_zone.ssdp.zone_id
+  value       = aws_route53_zone.splat.zone_id
 }
 
 output "workload_dns_role_arns" {
