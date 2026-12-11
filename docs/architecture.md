@@ -39,6 +39,18 @@ Kargo will promote the image of each `main` build from dev to prod. The dev stag
 
 ArgoCD syncs the GitOps repo. A change merged to `main` in that repo gets to the clusters without a Terraform run.
 
+## How add-ons get their AWS settings
+
+ArgoCD installs the cluster add-ons from the GitOps repo, but their AWS resources, such as IRSA roles, queues and the hosted zone, come from Terraform. Cluster labels and annotations connect the two, so the GitOps repo stores nothing account-specific:
+
+1. An add-on module, such as `policy` or `node-autoscaling`, creates the add-on's AWS resources and outputs their IDs, such as a role ARN.
+2. Each workload stack collects these values in its `addon_settings` output.
+3. The factory stack reads `addon_settings` from each workload stack and writes every entry onto the cluster's ArgoCD registration as an `splat.io/<key>` annotation, with underscores replaced by dashes. For example, `kyverno_role_arn` becomes `splat.io/kyverno-role-arn`. The factory sets the annotations for its own cluster directly.
+4. The factory stack also labels each cluster `addons.splat.io/<add-on>: enabled` for every add-on it should run.
+5. Each add-on's ApplicationSet selects the clusters by that label and reads the annotations into its Helm values, for example the role ARN on its service account.
+
+To give an add-on a new AWS setting, output it from the module, add it to `addon_settings` in the workload stacks, and read the annotation in the add-on's ApplicationSet.
+
 ## What this repo holds
 
 ```
